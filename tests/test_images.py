@@ -64,7 +64,8 @@ def test_model_missing_falls_back_to_demo(client, app, seeded):
         assert run.image.status == "已识别"
         assert (app.config["STORAGE_DIR"] / run.result_path).is_file()
     html = client.get("/images/1").get_data(as_text=True)
-    assert "演示模式" in html and "未配置陈皮柑专用 YOLO 模型" in html
+    assert "演示模式" in html
+    assert "已加载模型" not in html and "未配置陈皮柑专用 YOLO 模型" not in html
 
 
 def test_yolo_only_mode_fails_cleanly_without_model(client, app, seeded):

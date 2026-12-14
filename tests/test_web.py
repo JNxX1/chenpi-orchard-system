@@ -15,8 +15,11 @@ def test_landing_is_public(client):
 
 def test_live_page(client):
     r = client.get("/live/")
+    html = r.get_data(as_text=True)
     assert r.status_code == 200
-    assert "实时识别" in r.get_data(as_text=True)
+    assert "实时识别" in html
+    assert "选择图片" in html and "选择视频" in html
+    assert 'id="fileInput"' in html and 'id="videoInput"' in html
 
 
 def test_live_has_revenue_panel(client, seeded):
@@ -31,7 +34,7 @@ def test_live_detect_returns_boxes(client):
     assert r.status_code == 200
     data = r.get_json()
     assert data["ok"] is True and data["count"] >= 1
-    assert data["boxes"] and {"x1", "y1", "x2", "y2", "label"} <= set(data["boxes"][0])
+    assert data["boxes"] and {"x1", "y1", "x2", "y2", "label", "grade", "maturity"} <= set(data["boxes"][0])
     assert data["width"] > 0 and data["height"] > 0
 
 

@@ -71,19 +71,19 @@ def test_logout(c):
 
 def test_change_password_flow(c):
     c.post("/login", data={"username": "admin", "password": "admin123"})
-    r = c.post("/account/password", data={"old_password": "bad", "new_password": "orchard2026",
-                                          "confirm_password": "orchard2026"})
+    r = c.post("/account/password", data={"old_password": "bad", "new_password": "Orchard2026",
+                                          "confirm_password": "Orchard2026"})
     assert "原密码不正确" in r.get_data(as_text=True)
     r = c.post("/account/password", data={"old_password": "admin123", "new_password": "123",
                                           "confirm_password": "123"}, follow_redirects=True)
     assert "至少" in r.get_data(as_text=True)
-    r = c.post("/account/password", data={"old_password": "admin123", "new_password": "orchard2026",
-                                          "confirm_password": "orchard2026"}, follow_redirects=True)
+    r = c.post("/account/password", data={"old_password": "admin123", "new_password": "Orchard2026",
+                                          "confirm_password": "Orchard2026"}, follow_redirects=True)
     assert "密码已修改" in r.get_data(as_text=True)
     c.post("/logout")
     assert "用户名或密码错误" in c.post("/login", data={"username": "admin", "password": "admin123"}) \
         .get_data(as_text=True)
-    assert c.post("/login", data={"username": "admin", "password": "orchard2026"}).status_code == 302
+    assert c.post("/login", data={"username": "admin", "password": "Orchard2026"}).status_code == 302
 
 
 def test_disabled_user_cannot_login(c, auth_app):
