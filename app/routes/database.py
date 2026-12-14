@@ -1,10 +1,14 @@
-"""只读数据库浏览：在页面里直接看表结构、行数和记录（不提供任何写操作）。
-
-设计约束：
-- 只允许访问 SQLAlchemy inspector 返回的真实表名，表名来自白名单，杜绝 SQL 注入；
-- 只执行 SELECT，页面明确提示“业务数据请到对应功能页修改”；
-- 支持按关键字过滤（对所有文本列做 LIKE）与 CSV 导出，方便写论文时取数。
-"""
+# =============================================================================
+# routes/database.py —— 只读数据库浏览（管理员）
+#
+# 作用：在页面里直接看“11 张表、每张多少行、字段中文名、真实记录”，
+#       并支持关键字搜索与 CSV 导出，答辩时用来证明数据真的落库了。
+#
+# 安全设计（老师可能问“直接查库不怕注入吗”）：
+#   · 表名不来自用户，而是 SQLAlchemy inspector 返回的真实表名，且再校验一次在白名单里
+#   · 查询一律用参数绑定（:kw / :limit），不拼字符串
+#   · 只执行 SELECT，没有任何写操作
+# =============================================================================
 import csv
 import io
 import json
@@ -18,8 +22,9 @@ from ..extensions import db
 
 bp = Blueprint("database", __name__, url_prefix="/database")
 
-PAGE_SIZE = 25
+PAGE_SIZE = 25                        # 单表浏览每页 25 行
 
+# 表名 → 中文名（页面显示用；没列到的表直接显示英文表名）
 TABLE_LABELS = {
     "orchards": "果园",
     "plots": "地块",
@@ -31,6 +36,7 @@ TABLE_LABELS = {
     "harvest_records": "实际采收",
     "reports": "报表归档",
     "users": "系统用户",
+    "weather_cache": "天气缓存",
 }
 
 # 分类用于列表色点、图表配色
@@ -42,8 +48,10 @@ TABLE_CATEGORY = {
     "yield_estimates": ("分析与报表", "#ff9500"), "harvest_records": ("分析与报表", "#ff9500"),
     "reports": ("分析与报表", "#ff9500"),
     "users": ("系统", "#8e8e93"),
+    "weather_cache": ("系统", "#5ac8fa"),
 }
 
+# 字段名 → 中文名（页面的“字段说明”用；没列到的直接显示字段名）
 COLUMN_LABELS = {
     "id": "ID", "code": "编号", "name": "名称", "region": "区域", "area_mu": "面积(亩)",
     "variety": "品种", "planting_date": "种植时间", "density": "密度(株/亩)",
@@ -73,9 +81,12 @@ COLUMN_LABELS = {
     "must_change_password": "需改密", "last_login_at": "最近登录",
     "source": "采集方式", "maturity": "成熟度(颜色)", "maturity_counts": "成熟度统计",
     "year": "年份", "actual_yield_kg": "实际产量(kg)", "avg_price": "均价(元/kg)",
+    "location_key": "位置键(纬度,经度)", "location_name": "位置名称",
+    "provider": "天气数据源", "payload": "原始响应", "fetched_at": "获取时间",
 }
 
 
+# 根据列的 SQL 类型判断前端用哪种展示样式（数字右对齐、日期格式化等）
 def _type_kind(type_name):
     t = (type_name or "").upper()
     if "INT" in t:
@@ -91,18 +102,22 @@ def _type_kind(type_name):
     return "text"
 
 
+# SQLAlchemy 的“反射”工具：从数据库反向读表名、列名、主键，不依赖 models.py
 def _inspector():
     return inspect(db.engine)
 
 
+# 当前数据库里所有真实表名（排序后给下拉框用）
 def _table_names():
     return sorted(_inspector().get_table_names())
 
 
+# 单表行数（用于左侧列表的计数与柱状图）
 def _count(table):
     return db.session.execute(text(f'SELECT COUNT(*) FROM "{table}"')).scalar() or 0
 
 
+# 读某张表的列信息：字段名、类型、中文名、是否主键
 def _columns(table):
     insp = _inspector()
     pk = set(insp.get_pk_constraint(table).get("constrained_columns") or [])
@@ -115,6 +130,7 @@ def _columns(table):
     return cols
 
 
+# 把单元格的值转成适合页面显示/CSV 的文本：日期格式化、JSON 压缩、超长截断
 def _fmt(value):
     if value is None:
         return ""
@@ -131,6 +147,7 @@ def _fmt(value):
     return text_value if len(text_value) <= 120 else text_value[:117] + "…"
 
 
+# 分页 + 关键字过滤：只对“文本类列”做 LIKE，避免拿数字列做字符串比较
 def _rows(table, columns, keyword, page):
     where, params = "", {}
     if keyword:
@@ -151,9 +168,10 @@ def _rows(table, columns, keyword, page):
 
 @bp.route("/")
 def index():
+    """数据浏览首页：左侧表清单 + 中部柱状图 + 右侧当前表记录与字段说明。"""
     tables = _table_names()
     selected = request.args.get("table") or (tables[0] if tables else None)
-    if selected not in tables:
+    if selected not in tables:            # 用户传了不存在的表 → 当作没选，防注入
         selected = None
     keyword = (request.args.get("q") or "").strip()[:60]
     page = request.args.get("page", 1, type=int) or 1
@@ -167,9 +185,10 @@ def index():
                   "category": category, "color": color,
                   "columns": columns, "rows": rows, "total": total, "pages": pages, "page": page}
 
+    # 数据库文件本身的路径和大小：show 给老师看“数据就在这个文件里”
     db_path = Path(current_app.config["SQLALCHEMY_DATABASE_URI"].replace("sqlite:///", ""))
     counts = {t: _count(t) for t in tables}
-    max_count = max(counts.values() or [1])
+    max_count = max(counts.values() or [1])       # 用于柱状图的相对高度
     items = []
     for t in tables:
         category, color = TABLE_CATEGORY.get(t, ("数据", "#8e8e93"))
@@ -178,7 +197,7 @@ def index():
                       "category": category, "color": color})
     info = {
         "tables": items,
-        "chart": sorted(items, key=lambda x: x["count"], reverse=True),
+        "chart": sorted(items, key=lambda x: x["count"], reverse=True),   # 柱状图按行数排序
         "total_rows": sum(counts.values()),
         "path": db_path,
         "size_kb": round(db_path.stat().st_size / 1024, 1) if db_path.is_file() else 0,
@@ -191,7 +210,7 @@ def index():
 def export():
     """把当前表导出为 CSV（UTF-8 BOM，Excel 直接打开不乱码）。"""
     table = request.args.get("table")
-    if table not in _table_names():
+    if table not in _table_names():       # 表名白名单：不是真实表名直接 404
         return "未知数据表", 404
     columns = _columns(table)
     keyword = (request.args.get("q") or "").strip()[:60]
@@ -208,6 +227,6 @@ def export():
     writer.writerow([c["label"] for c in columns])
     for row in result.fetchall():
         writer.writerow([_fmt(v) for v in row])
-    data = "\ufeff" + buf.getvalue()
+    data = "\ufeff" + buf.getvalue()      # BOM 头：Excel 打开 UTF-8 CSV 不乱码的关键
     return Response(data, content_type="text/csv; charset=utf-8", headers={
-        "Content-Disposition": f'attachment; filename="{table}.csv"'})
+        "Content-Disposition": f'attachment; filename="{table}.csv"'})   # 触发浏览器下载
