@@ -11,9 +11,54 @@
       <a class="btn o" href="{{ url_for('plans.index') }}">查看巡检计划</a>
     </div>
   </div>
-  <div class="welcome-media" style="background-image:url('{{ url_for('static', filename='img/scene/scene-orchard-rows.jpg') }}')"></div>
+  <div class="welcome-media"><img src="{{ url_for('static', filename='img/hero/hero-orchard-sunrise.jpg') }}" alt="新会果园日出实景"></div>
 </div>
-{% include '_model_notice.html' with context %}
+{% if ai_brief %}
+<div class="card ai-brief-card" id="aiBrief" data-brief-url="{{ url_for('main.ai_brief') }}">
+  <div class="ai-brief-head">
+    <div><span class="ai-brief-kicker">主动提醒</span><h2>AI 今日简报</h2></div>
+    <span class="ai-brief-source" id="aiBriefSource">规则版 · 依据数据库</span>
+  </div>
+  <div class="ai-brief-grid">
+    {% for item in ai_brief %}
+    <a class="ai-brief-item tone-{{ item.tone }}" href="{{ item.url }}">
+      <span class="ai-brief-tag">{{ item.tag }}</span>
+      <b>{{ item.title }}</b>
+      <p>{{ item.text }}</p>
+      <span class="ai-brief-arrow">→</span>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+{% if weather_card is defined %}
+<div class="card weather-mini">
+  <div class="weather-mini-head">
+    <h2>未来 3 天天气与风险</h2>
+    <span class="muted">{% if weather_card.ok %}{{ weather_card.location.name }} · 更新 {{ weather_card.fetched_at }}{% if weather_card.stale %} · 缓存可能已过期{% endif %}{% else %}默认位置{% endif %}</span>
+  </div>
+  {% if weather_card.ok %}
+  <div class="weather-mini-days">
+    {% for d in weather_card.days[:3] %}
+    <div class="weather-mini-day">
+      <div class="l">{{ d.weekday }} {{ d.date[5:] }}</div>
+      <div class="t">{{ d.text }}</div>
+      <div class="v">{{ '%.0f'|format(d.temp_max) if d.temp_max is not none else '—' }}° / {{ '%.0f'|format(d.temp_min) if d.temp_min is not none else '—' }}°</div>
+      <span class="risk risk-{{ 'low' if d.impact.level == '低' else ('mid' if d.impact.level == '中' else 'high') }}">{{ d.impact.level }}风险</span>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="hint">整体风险：<b>{{ weather_card.impact.level }}</b>（高风险 {{ weather_card.impact.high_days }} 天）· <a href="{{ url_for('weather.index') }}">查看完整 7 天天气预警与农事建议 →</a></p>
+  {% else %}
+  <div class="empty">还没有天气缓存。驾驶舱不会主动请求天气接口，避免拖慢首页。<a href="{{ url_for('weather.index') }}">打开天气预警获取预报 →</a></div>
+  {% endif %}
+</div>
+{% endif %}
+<div class="photo-strip">
+  <figure><img src="{{ url_for('static', filename='img/photos/sample-11.jpg') }}" alt="青果期果实"><figcaption><b>青果期</b><span>转色观察</span></figcaption></figure>
+  <figure><img src="{{ url_for('static', filename='img/photos/sample-08.jpg') }}" alt="成熟柑橘近景"><figcaption><b>成熟果</b><span>采收对照</span></figcaption></figure>
+  <figure><img src="{{ url_for('static', filename='img/photos/sample-01.jpg') }}" alt="枝头柑橘"><figcaption><b>枝头果</b><span>近景巡检</span></figcaption></figure>
+</div>
 {% if not d.orchards %}<div class="card empty">系统中暂无数据。请按流程开始：<a href="{{ url_for('orchards.create') }}">新增果园</a> → 添加地块 → 创建巡检计划 → 上传影像 → 识别 → 估产 → 导出报表。</div>{% endif %}
 <div class="grid g4">
 <div class="stat"><div class="l">果园数</div><div class="v">{{ d.orchards }}</div><div class="s">地块 {{ d.plots }} 个</div></div>
@@ -63,4 +108,46 @@ draw('Class','bar',Object.keys(d.class_counts),Object.values(d.class_counts),'�
 draw('Daily','line',d.daily.labels,d.daily.values,'目标数');
 draw('Plan','doughnut',Object.keys(d.plan_status),Object.values(d.plan_status),'计划数');
 draw('Yield','bar',Object.keys(d.plot_yield),Object.values(d.plot_yield),'预计产量(kg)');});
+</script>
+<script>
+(function () {
+  var card = document.getElementById('aiBrief');
+  if (!card) return;
+  var grid = card.querySelector('.ai-brief-grid');
+  var source = document.getElementById('aiBriefSource');
+  var url = card.dataset.briefUrl;
+  if (!grid || !url) return;
+  source.textContent = '规则版 · 正在请求 AI…';
+  fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (!d || d.source !== 'ai' || !d.items || !d.items.length) {
+        source.textContent = '规则版 · 依据数据库';
+        return;
+      }
+      grid.innerHTML = '';
+      d.items.forEach(function (item) {
+        var a = document.createElement('a');
+        a.className = 'ai-brief-item tone-' + (item.tone || 'muted');
+        a.href = item.url || '#';
+        var tag = document.createElement('span');
+        tag.className = 'ai-brief-tag';
+        tag.textContent = item.tag || '';
+        var title = document.createElement('b');
+        title.textContent = item.title || '';
+        var text = document.createElement('p');
+        text.textContent = item.text || '';
+        var arrow = document.createElement('span');
+        arrow.className = 'ai-brief-arrow';
+        arrow.textContent = '→';
+        a.appendChild(tag); a.appendChild(title); a.appendChild(text); a.appendChild(arrow);
+        grid.appendChild(a);
+      });
+      card.classList.add('ai-generated');
+      source.textContent = 'AI 生成 · ' + (d.model || '本地模型') + ' · 依据数据库';
+    })
+    .catch(function () {
+      source.textContent = '规则版 · 依据数据库';
+    });
+})();
 </script>{% endblock %}

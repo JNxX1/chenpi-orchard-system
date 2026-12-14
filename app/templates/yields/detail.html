@@ -4,7 +4,7 @@
 <div class="grid g3">
 <div class="stat"><div class="l">株均可见果数</div><div class="v">{{ y.avg_fruit_per_tree|num }}</div></div>
 <div class="stat"><div class="l">预计总果数</div><div class="v">{{ y.est_fruit_count|round|int|num }}</div></div>
-<div class="stat"><div class="l">预计产量</div><div class="v">{{ y.est_yield_kg|num }} kg</div><div class="s">约 {{ (y.est_yield_kg*2)|num }} 斤</div></div>
+<div class="stat"><div class="l">预计产量</div><div class="v">{{ y.est_yield_kg|num }} kg</div><div class="s">区间 {{ y.interval.low|num }}–{{ y.interval.high|num }} kg · {{ y.interval.confidence }}可信</div></div>
 </div>
 <div class="grid g2" style="margin-top:14px">
 <div class="card"><h2>数据来源与参数</h2><dl class="kv">
@@ -20,6 +20,10 @@
 <p>预计总果数 = {{ y.avg_fruit_per_tree|num(4) }} × {{ y.target_tree_count }} × {{ y.correction_factor }} = <b>{{ y.est_fruit_count|num }}</b></p>
 <p>预计产量 = {{ y.est_fruit_count|num }} × {{ y.avg_fruit_weight_g }} ÷ 1000 = <b>{{ y.est_yield_kg|num(3) }} kg</b></p>
 <div class="hint">{{ y.formula }}</div>
+<div class="interval-box">
+  <b>抽样区间：{{ y.interval.low|num }}–{{ y.interval.high|num }} kg（{{ y.interval.confidence }}可信）</b>
+  <p>相对波动约 ±{{ y.interval.rel }}%。{{ y.interval.note }}；样本树数越多，区间越窄。</p>
+</div>
 {% if y.class_breakdown %}<h2 style="margin-top:16px">分级产量拆分（按识别类别比例）</h2><table><tr><th>类别</th><th>预计果数</th><th>预计产量(kg)</th></tr>
 {% for k,v in y.class_breakdown.items() %}<tr><td>{{ k }}</td><td>{{ v|round|int }}</td><td>{{ (v*y.avg_fruit_weight_g/1000)|num }}</td></tr>{% endfor %}</table>
 <div class="hint">按样本中各识别类别的数量比例拆分；类别以模型实际训练类别为准。</div>{% endif %}</div>

@@ -1,0 +1,202 @@
+{% extends 'base.html' %}{% from 'macros.html' import badge %}{% block title %}天气预警{% endblock %}
+{% block content %}
+{% macro risk_badge(level) -%}
+<span class="risk risk-{{ 'low' if level == '低' else ('mid' if level == '中' else 'high') }}">{{ level }}风险</span>
+{%- endmacro %}
+<div class="page-head">
+  <h1>天气预警</h1>
+  <span class="muted">未来 {{ data.days|length if data.days else 7 }} 天 · 果园影响与农事预防建议</span>
+</div>
+
+<div class="card weather-bar">
+  <form method="get" action="{{ url_for('weather.index') }}">
+    <label class="weather-label">选择果园</label>
+    <select name="orchard_id" onchange="this.form.submit()">
+      <option value="" {{ 'selected' if not selected }}>默认位置（{{ data.location.name }}）</option>
+      {% for o in orchards %}
+      <option value="{{ o.id }}" {{ 'selected' if selected and selected.id == o.id }}>{{ o.code }} · {{ o.name }}{% if o.latitude is none or o.longitude is none %}（未设坐标，按默认位置）{% endif %}</option>
+      {% endfor %}
+    </select>
+    <noscript><button class="btn sm o" type="submit">查看</button></noscript>
+  </form>
+  <div class="weather-meta">
+    <span>位置：<b>{{ data.location.name }}</b>{% if data.location.is_default %}<span class="pill plain">默认位置</span>{% endif %}</span>
+    {% if data.fetched_at %}<span>更新时间：{{ data.fetched_at }}</span>{% endif %}
+    <span class="muted">{{ data.source }}</span>
+    {% if selected %}<a class="pill" href="{{ url_for('orchards.edit', oid=selected.id) }}">设置该果园天气定位 →</a>{% endif %}
+  </div>
+  <form method="post" action="{{ url_for('weather.refresh') }}">
+    <input type="hidden" name="orchard_id" value="{{ selected.id if selected else '' }}">
+    <button class="btn sm" type="submit">刷新天气</button>
+  </form>
+</div>
+
+{% if not data.ok %}
+<div class="card empty weather-error">
+  <h2>天气数据暂不可用</h2>
+  <p>{{ data.error or '天气服务暂不可用，请检查网络或代理' }}</p>
+  <p class="hint">页面不会生成任何模拟预报。网络恢复后点击“刷新天气”重试。</p>
+  <form method="post" action="{{ url_for('weather.refresh') }}">
+    <input type="hidden" name="orchard_id" value="{{ selected.id if selected else '' }}">
+    <button class="btn" type="submit">重新获取</button>
+  </form>
+  <p class="hint">{{ data.source }}</p>
+</div>
+{% else %}
+
+{% if data.stale %}
+<div class="notice">天气服务暂时不可用，当前显示缓存于 {{ data.fetched_at or '未知时间' }} 的数据，可能已过期。{{ data.error or '' }}</div>
+{% endif %}
+
+<div class="grid g2 weather-top">
+  <div class="card weather-now-card">
+    <div class="weather-now">
+      <div>
+        <div class="weather-temp">{{ '%.0f'|format(data.current.temp) if data.current and data.current.temp is not none else '—' }}<span>℃</span></div>
+        <div class="weather-text">{{ data.current.text if data.current else '—' }}</div>
+      </div>
+      <div class="weather-facts">
+        <div><span class="l">相对湿度</span><b>{{ '%.0f%%'|format(data.current.humidity) if data.current and data.current.humidity is not none else '—' }}</b></div>
+        <div><span class="l">风速</span><b>{{ '%.1f km/h'|format(data.current.wind) if data.current and data.current.wind is not none else '—' }}</b></div>
+        <div><span class="l">当前风险</span>{{ risk_badge(data.impact.level if data.impact else '低') }}</div>
+      </div>
+    </div>
+    <p class="hint">当前天气为 Open-Meteo 实时观测值；未来 3 天见右侧，7 天风险与农事建议见下方。</p>
+  </div>
+  <div class="card weather-next3-card">
+    <h2>未来 3 天</h2>
+    {% if data.days %}
+    <div class="weather-next3">
+      {% for d in data.days[:3] %}
+      <div class="weather-next3-day">
+        <span class="wd">{{ d.weekday }} {{ d.date[5:] }}</span>
+        <b>{{ d.text }}</b>
+        <span class="wt">{{ '%.0f'|format(d.temp_max) if d.temp_max is not none else '—' }}° <i>/ {{ '%.0f'|format(d.temp_min) if d.temp_min is not none else '—' }}°</i></span>
+        {{ risk_badge(d.impact.level) }}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty">暂无预报数据</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card weather-summary">
+  <h2>整体影响</h2>
+  <div class="weather-summary-line">{{ risk_badge(data.impact.level) }}<span>高风险 {{ data.impact.high_days }} 天</span><span class="pill plain">物候：{{ data.impact.stage }}</span></div>
+  <p>{{ data.impact.summary }}</p>
+  {% if data.impact['items'] %}
+  <table class="weather-advice">
+    <tr><th>风险</th><th>等级</th><th>触发依据</th><th>农事建议</th></tr>
+    {% for it in data.impact['items'] %}
+    <tr>
+      <td class="nowrap"><b>{{ it.type }}</b></td>
+      <td>{{ risk_badge(it.level) }}</td>
+      <td class="weather-detail">{{ it.detail }}</td>
+      <td><ul class="advice-list">{% for a in it.advice %}<li>{{ a }}</li>{% endfor %}</ul></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <div class="empty">未来 {{ data.days|length }} 天未触发高温、暴雨、大风、低温、干旱等风险规则。</div>
+  {% endif %}
+  <p class="hint">{{ data.disclaimer }}</p>
+  <p class="hint">{{ stage_note }} {{ rule_note }}</p>
+</div>
+
+{% if data.work_windows %}
+<div class="card work-window-card">
+  <div class="work-window-head">
+    <div><h2>果园作业窗口</h2><p>今天该不该下地、先做什么，直接按这个安排。</p></div>
+    <span class="pill">未来 {{ data.work_windows|length }} 天</span>
+  </div>
+  <div class="work-window-grid">
+    {% for w in data.work_windows %}
+    <div class="work-day tone-{{ w.tone }}">
+      <div class="work-day-head"><b>{{ w.weekday }}</b><span>{{ w.date[5:] }}</span><em>{{ w.label }}</em></div>
+      <p class="work-headline">{{ w.headline }}</p>
+      <ul>{% for task in w.tasks %}<li>{{ task }}</li>{% endfor %}</ul>
+      <span class="work-reason">{{ w.reason }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>未来 7 天预报</h2>
+  <div class="weather-days">
+    {% for d in data.days %}
+    <div class="wday {{ 'wday-high' if d.impact.level == '高' else ('wday-mid' if d.impact.level == '中' else '') }}">
+      <div class="wday-head"><b>{{ d.weekday }}</b><span>{{ d.date[5:] }}</span></div>
+      <div class="wday-text">{{ d.text }}</div>
+      <div class="wday-temp">{{ '%.0f'|format(d.temp_max) if d.temp_max is not none else '—' }}° <span>/ {{ '%.0f'|format(d.temp_min) if d.temp_min is not none else '—' }}°</span></div>
+      <ul class="wday-facts">
+        <li>降水 {{ '%.1f mm'|format(d.precip) if d.precip is not none else '—' }}</li>
+        <li>概率 {{ '%.0f%%'|format(d.precip_prob) if d.precip_prob is not none else '—' }}</li>
+        <li>风速 {{ '%.0f km/h'|format(d.wind_max) if d.wind_max is not none else '—' }}</li>
+        <li>湿度 {{ '%.0f%%'|format(d.humidity) if d.humidity is not none else '—' }}</li>
+      </ul>
+      {{ risk_badge(d.impact.level) }}
+      {% if d.impact['items'] %}<ul class="wday-risks">{% for r in d.impact['items'] %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <p class="hint">{{ data.source }} · 更新时间 {{ data.fetched_at or '—' }} · 预报存在不确定性，请结合实地情况判断。</p>
+</div>
+
+<div class="card">
+  <h2>受影响的巡检计划</h2>
+  {% if plans %}
+  <div class="table-wrap">
+  <table>
+    <tr><th>计划</th><th>果园 / 地块</th><th>计划日期</th><th>状态</th><th>当天风险</th><th>作业窗口</th><th>建议</th></tr>
+    {% for p in plans %}
+    <tr>
+      <td><a href="{{ url_for('plans.detail', pid=p.plan.id) }}">{{ p.plan.name }}</a></td>
+      <td>{{ p.plan.orchard.name }}{% if p.plan.plot %} / {{ p.plan.plot.code }}{% endif %}</td>
+      <td class="nowrap">{{ p.planned_date|d }}</td>
+      <td>{{ badge(p.plan.status) }}</td>
+      <td>{{ risk_badge(p.risk) }}</td>
+      <td>{% if p.window %}<span class="work-inline tone-{{ p.window.tone }}">{{ p.window.label }} · {{ p.window.headline }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td>
+        <div class="work-advice">{{ p.work_advice }}</div>
+        {% if p.better and current_user and current_user.is_admin %}
+        <form method="post" action="{{ url_for('weather.reschedule_plan', pid=p.plan.id) }}" class="work-reschedule">
+          <input type="hidden" name="date" value="{{ p.better.date }}">
+          <button class="btn sm o" type="submit">改到 {{ p.better.date[5:] }}</button>
+        </form>
+        {% endif %}
+        <button class="btn sm o ai-explain-btn" type="button" data-plan="{{ p.plan.id }}">AI 解释</button>
+        <div class="ai-explain" id="explain-{{ p.plan.id }}" hidden></div>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  <p class="hint">只列出未来 7 天内“待执行/进行中”的计划；“作业窗口”按降雨、概率、风速和温度给出，调整日期前请结合现场。</p>
+  {% else %}
+  <div class="empty">未来 7 天该范围内没有待执行/进行中的巡检计划。</div>
+  {% endif %}
+</div>
+
+{% endif %}
+{% endblock %}
+{% block scripts %}<script>
+(function(){
+  document.addEventListener('click', function(e){
+    var btn=e.target.closest && e.target.closest('.ai-explain-btn');
+    if(!btn) return;
+    var id=btn.dataset.plan; var box=document.getElementById('explain-'+id);
+    if(!box) return;
+    btn.disabled=true; btn.textContent='解释中…'; box.hidden=false; box.textContent='正在读取该计划与作业窗口…';
+    var fd=new FormData(); fd.append('plan_id', id);
+    fetch('{{ url_for("weather.ai_explain") }}',{method:'POST',body:fd})
+      .then(function(r){return r.json();})
+      .then(function(d){box.textContent=(d.text||'暂无解释')+(d.source==='ai'?'':'（规则说明）');})
+      .catch(function(){box.textContent='解释失败，请稍后重试';})
+      .finally(function(){btn.disabled=false; btn.textContent='AI 解释';});
+  });
+})();
+</script>{% endblock %}

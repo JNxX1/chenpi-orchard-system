@@ -1,0 +1,97 @@
+{% from '_icons.html' import brand_mark %}<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ plan.name }} · 批次追溯</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="public-trace-body">
+<header class="public-top">
+  <a class="public-brand" href="{{ url_for('main.landing') }}">
+    <span class="public-mark">{{ brand_mark() }}</span>
+    <span>陈皮柑果园 · 批次追溯</span>
+  </a>
+  <span class="public-readonly">公开只读</span>
+</header>
+
+<main class="public-wrap">
+  <section class="public-hero">
+    <div>
+      <span class="public-kicker">巡检批次档案</span>
+      <h1>{{ plan.name }}</h1>
+      <p>{{ plan.orchard.name }}{% if plan.plot %} · {{ plan.plot.label }}{% endif %} · 计划日期 {{ plan.planned_date|d }}</p>
+      <div class="public-badges">
+        <span class="badge">{{ plan.status }}</span>
+        <span class="badge">{{ plan.method }}</span>
+        {% if plan.is_demo %}<span class="badge b-demo">演示数据</span>{% endif %}
+      </div>
+    </div>
+    <div class="public-stamp">
+      <b>{{ progress.percent }}%</b>
+      <span>识别进度</span>
+    </div>
+  </section>
+
+  {% if summary.demo_images %}
+  <div class="notice">本批次含 {{ summary.demo_images }} 张演示模式识别结果，仅用于流程展示。</div>
+  {% endif %}
+
+  <section class="public-stat-grid">
+    <div class="stat"><div class="l">巡检影像</div><div class="v">{{ progress.total }}</div><div class="s">已识别 {{ progress.recognized }} 张</div></div>
+    <div class="stat"><div class="l">识别目标</div><div class="v">{{ summary.effective_total }}</div><div class="s">模型原始 {{ summary.model_total }} 个</div></div>
+    <div class="stat"><div class="l">人工复核</div><div class="v">{{ reviewed }}</div><div class="s">张影像有复核记录</div></div>
+    <div class="stat"><div class="l">估产记录</div><div class="v">{{ yields|length }}</div><div class="s">采收记录 {{ harvests|length }} 条</div></div>
+  </section>
+
+  <div class="public-grid">
+    <section class="card">
+      <h2>批次链路</h2>
+      <div class="trace-timeline">
+        <div class="trace-node is-done"><span></span><div><b>计划建立</b><small>{{ plan.created_at|dt }}</small></div></div>
+        <div class="trace-node {{ 'is-done' if progress.total else '' }}"><span></span><div><b>影像采集</b><small>{{ progress.total }} 张 · 已识别 {{ progress.recognized }} 张</small></div></div>
+        <div class="trace-node {{ 'is-done' if summary.images else '' }}"><span></span><div><b>模型识别与人工复核</b><small>{{ summary.images }} 张有结果 · {{ reviewed }} 张复核</small></div></div>
+        <div class="trace-node {{ 'is-done' if yields else '' }}"><span></span><div><b>估产 / 采收</b><small>估产 {{ yields|length }} 条 · 采收 {{ harvests|length }} 条</small></div></div>
+      </div>
+    </section>
+    <section class="card">
+      <h2>识别概览</h2>
+      <dl class="kv">
+        <dt>识别类别</dt><dd>{% for k,v in summary.class_counts.items() %}{{ k }} {{ v }}{% if not loop.last %} · {% endif %}{% else %}—{% endfor %}</dd>
+        <dt>成熟度（颜色估算）</dt><dd>{% for k,v in summary.maturity_counts.items() %}{{ k }} {{ v }}{% if not loop.last %} · {% endif %}{% else %}—{% endfor %}</dd>
+        <dt>相对大小</dt><dd>{% for k,v in summary.size_counts.items() %}{{ k }} {{ v }}{% if not loop.last %} · {% endif %}{% else %}—{% endfor %}</dd>
+      </dl>
+      <p class="hint">成熟度为框内颜色估算，大小为目标框相对大小，均不代表真实分级或果径。</p>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>本批次估产</h2>
+    {% if yields %}
+    <table>
+      <tr><th>层级</th><th>预计产量</th><th>抽样区间</th><th>可信度</th><th>时间</th></tr>
+      {% for y in yields %}
+      <tr><td>{{ y.level }}</td><td><b>{{ y.est_yield_kg|num }} kg</b></td>
+        <td>{{ y.interval.low|num }}–{{ y.interval.high|num }} kg</td>
+        <td>{{ y.interval.confidence }}</td><td>{{ y.created_at|dt }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<div class="empty">该批次暂无估产记录。</div>{% endif %}
+  </section>
+
+  <section class="card">
+    <h2>同果园当年采收</h2>
+    {% if harvests %}
+    <table><tr><th>年份</th><th>实际采收(kg)</th><th>均价(元/kg)</th></tr>
+      {% for h in harvests %}<tr><td>{{ h.year }}</td><td>{{ h.actual_yield_kg|num }}</td><td>{{ h.avg_price or '—' }}</td></tr>{% endfor %}
+    </table>
+    {% else %}<div class="empty">该果园当年暂无采收记录。</div>{% endif %}
+  </section>
+
+  <footer class="public-foot">
+    <p>本页由陈皮柑果园智慧管理系统生成，仅供批次追溯查看；不包含账号、原始影像和内部操作入口。</p>
+    <a href="{{ url_for('auth.login') }}">进入系统</a>
+  </footer>
+</main>
+</body>
+</html>

@@ -1,2 +1,16 @@
 {% extends 'base.html' %}{% block title %}{{ code }}{% endblock %}
-{% block content %}<div class="card empty"><h1>{{ code }}</h1><p>{{ message }}</p><a class="btn" href="{{ url_for('main.dashboard') }}">返回首页</a></div>{% endblock %}
+{% block content %}
+<div class="card empty">
+  <h1>{{ code }}</h1>
+  {% if code == 403 %}
+  <p>{{ message or '当前账号无此操作权限' }}</p>
+  <p class="hint">该操作仅限管理员。普通用户可以查看驾驶舱、果园、地块、巡检计划、影像、识别结果、估产、采收、报表、天气预警与业务助手。</p>
+  {% else %}
+  <p>{{ message }}</p>
+  {% endif %}
+  <p style="margin-top:16px">
+    <a class="btn" href="{{ url_for('main.dashboard') }}">返回驾驶舱</a>
+    <a class="btn o" href="{{ url_for('weather.index') }}">天气预警</a>
+  </p>
+</div>
+{% endblock %}

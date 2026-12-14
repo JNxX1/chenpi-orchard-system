@@ -1,4 +1,4 @@
-{% from '_icons.html' import nav_icon %}
+{% from '_icons.html' import nav_icon, brand_mark %}
 <!doctype html>
 <html lang="zh-CN">
 <head>
@@ -6,15 +6,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>陈皮柑果园智慧管理系统</title>
 <meta name="description" content="新会陈皮柑果园巡检、AI 识别、分级统计与可追溯估产系统">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}?v=20261129g">
 </head>
 <body>
+<div class="lp-progress" id="lpProgress" aria-hidden="true"></div>
 
 <header class="lp-nav" id="top">
   <div class="lp-nav-inner">
-    <a class="lp-logo" href="{{ url_for('main.landing') }}"><span class="lp-mark">🍊</span> 陈皮柑 · 智慧果园</a>
+    <a class="lp-logo" href="{{ url_for('main.landing') }}"><span class="lp-mark">{{ brand_mark() }}</span> 陈皮柑 · 智慧果园</a>
     <nav class="lp-links">
       <a href="#features">功能</a>
+      <a href="#assistant">AI 助手</a>
       <a href="#modules">模块</a>
       <a href="#model">模型</a>
       <a href="#flow">流程</a>
@@ -40,7 +42,7 @@
   <div class="lp-veil"></div>
   <div class="lp-hero-inner">
     <p class="lp-eyebrow">新会陈皮柑 · 智慧果园管理系统</p>
-    <h1>让每一颗陈皮柑<br>都被看见。</h1>
+    <h1>让每一颗陈皮柑<br><span class="lp-verb" id="lpVerb">被看见。</span></h1>
     <p class="lp-sub">巡检影像自动识别、分级统计、可追溯估产与一键报表。<br>把果园里的经验，变成可以核对的数据。</p>
     <div class="lp-cta">
       <a class="lp-btn" href="{{ url_for('main.dashboard') if current_user else url_for('auth.login') }}">进入系统</a>
@@ -52,6 +54,24 @@
       <button aria-label="第 3 张"></button>
       <button aria-label="第 4 张"></button>
     </div>
+  </div>
+</section>
+
+
+<section class="lp-ticker" aria-label="今日果园状态">
+  <div class="lp-wrap lp-ticker-inner">
+    <span class="lp-ticker-label"><i></i>今日果园</span>
+    <div class="lp-ticker-track" id="lpTicker">
+      {% if weather and weather.ok and weather.days %}
+      {% set w = weather.days[0] %}
+      <span class="lp-ticker-item is-on">今天 {{ w.text }} · {{ '%.0f'|format(w.temp_max) if w.temp_max is not none else '—' }}° / {{ '%.0f'|format(w.temp_min) if w.temp_min is not none else '—' }}° · {{ w.impact.level }}风险</span>
+      {% endif %}
+      <span class="lp-ticker-item{% if not (weather and weather.ok and weather.days) %} is-on{% endif %}">{{ d.plans_open }} 个巡检待执行 · {{ d.images_pending }} 张影像待识别</span>
+      <span class="lp-ticker-item">{{ d.abnormal }} 个异常点位待确认</span>
+      {% if d.total_yield_kg %}<span class="lp-ticker-item">最近全园估产 {{ '%.0f'|format(d.total_yield_kg) }} kg</span>{% endif %}
+      <span class="lp-ticker-item">{{ d.images }} 张巡检影像 · {{ d.summary.effective_total }} 个识别目标</span>
+    </div>
+    <span class="lp-ticker-note">实时数据库</span>
   </div>
 </section>
 
@@ -81,7 +101,17 @@
         <a class="lp-link" href="{{ url_for('live.index') }}">试试实时识别 ›</a>
       </div>
       <div class="lp-tile-media">
-        <img src="{{ url_for('static', filename='img/screens/image-detail.jpg') }}" alt="影像详情：原图与识别结果图">
+        <div class="lp-compare" id="lpCompare" style="--pos:50%">
+          <img class="lp-compare-after" src="{{ url_for('static', filename='img/demo/after.jpg') }}?v=20261129" alt="识别结果">
+          <div class="lp-compare-before">
+            <img src="{{ url_for('static', filename='img/demo/before.jpg') }}?v=20261129" alt="原图">
+          </div>
+          <div class="lp-compare-tag tag-before">原图</div>
+          <div class="lp-compare-tag tag-after">识别结果</div>
+          <div class="lp-compare-line"><span></span></div>
+          <input class="lp-compare-range" type="range" min="0" max="100" value="50" aria-label="拖动查看识别前后对比">
+        </div>
+        <small class="lp-compare-hint">拖动滑杆，对比原图与识别框</small>
       </div>
     </div>
 
@@ -90,13 +120,42 @@
         <p class="lp-kicker">数据驾驶舱</p>
         <h3>果园状态，一眼看完。</h3>
         <p>果园、地块、巡检进度、识别数量与估产结果，全部来自数据库实时统计。</p>
-        <img src="{{ url_for('static', filename='img/screens/dashboard.jpg') }}" alt="数据驾驶舱">
+        <img src="{{ url_for('static', filename='img/screens/dashboard.jpg') }}?v=20261129" alt="数据驾驶舱">
       </div>
       <div class="lp-tile">
         <p class="lp-kicker">估产与报表</p>
         <h3>每个数字都有公式。</h3>
         <p>单株 / 地块 / 全园三级估产，参数与公式全部留痕；巡检、分级、估产报表一键导出 Excel 与 PDF。</p>
-        <img src="{{ url_for('static', filename='img/screens/yields.jpg') }}" alt="产量估算页面">
+        <img src="{{ url_for('static', filename='img/screens/yields.jpg') }}?v=20261129" alt="产量估算页面">
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="lp-ai" id="assistant">
+  <div class="lp-wrap">
+    <div class="lp-ai-grid">
+      <div class="lp-ai-copy">
+        <p class="lp-kicker">AI 业务助手</p>
+        <h2 class="lp-h2">先查数据，<br>再回答。</h2>
+        <p class="lp-lead">巡检、估产、异常、天气。助手先查数据库，再用自然语言回答。</p>
+        <ul class="lp-ai-points">
+          <li>事实来自数据库，不让模型编数字</li>
+          <li>回答带“理解 / 查询路径”</li>
+          <li>模型不可用时自动回退规则问答</li>
+        </ul>
+        <a class="lp-btn" href="{{ url_for('assistant.index') }}">打开业务助手</a>
+      </div>
+      <div class="lp-chat">
+        <div class="lp-chat-bar">
+          <span class="lp-chat-dots"><i></i><i></i><i></i></span>
+          <span>果园业务助手</span>
+          <span class="lp-chat-live">演示 · 自动循环</span>
+        </div>
+        <div class="lp-chat-body" id="lpChatBody" aria-live="polite"></div>
+        <div class="lp-chat-progress"><span id="lpChatProgress"></span></div>
+        <div class="lp-chat-status"><i></i><span>自动循环演示</span><em id="lpChatStep">1 / 2</em></div>
       </div>
     </div>
   </div>
@@ -116,10 +175,10 @@
 
 <section class="lp-stats">
   <div class="lp-wrap lp-stat-grid">
-    <div><b>{{ d.orchards }}</b><span>果园</span></div>
-    <div><b>{{ d.plots }}</b><span>地块</span></div>
-    <div><b>{{ d.images }}</b><span>巡检影像</span></div>
-    <div><b>{{ d.summary.effective_total }}</b><span>识别目标</span></div>
+    <div><b data-count="{{ d.orchards }}">{{ d.orchards }}</b><span>果园</span></div>
+    <div><b data-count="{{ d.plots }}">{{ d.plots }}</b><span>地块</span></div>
+    <div><b data-count="{{ d.images }}">{{ d.images }}</b><span>巡检影像</span></div>
+    <div><b data-count="{{ d.summary.effective_total }}">{{ d.summary.effective_total }}</b><span>识别目标</span></div>
   </div>
 </section>
 
@@ -161,43 +220,261 @@
   </div>
 </section>
 
-<footer class="lp-footer">
-  <div class="lp-wrap">
-    <p>广东交通职业技术学院 · 信息学院 · 人工智能技术应用专业 · 毕业设计</p>
-    <p class="muted">图片素材：Pexels 免费许可（果园实景）；识别样例数据来自 Oranges in the field（UNIPA），CC BY-NC 3.0，仅用于教学演示。模型指标来自本机验证集，不代表陈皮柑专用模型。</p>
-  </div>
-</footer>
-
 <script>
 (function () {
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var slides = document.querySelectorAll('.lp-slide');
   var dots = document.querySelectorAll('.lp-dots button');
-  if (!slides.length) return;
+  var slidesWrap = document.querySelector('.lp-slides');
+  var hero = document.querySelector('.lp-hero');
   var i = 0, timer;
+
+  /* 首屏动词轮换 */
+  var verb = document.getElementById('lpVerb');
+  var verbs = ['被看见。', '被记录。', '被算清。', '被追溯。'];
+  if (verb) {
+    if (reduce) {
+      verb.textContent = verbs[0];
+    } else {
+      var vi = 0;
+      setInterval(function () {
+        vi = (vi + 1) % verbs.length;
+        verb.classList.add('is-out');
+        setTimeout(function () {
+          verb.textContent = verbs[vi];
+          verb.classList.remove('is-out');
+        }, 260);
+      }, 3000);
+    }
+  }
+
+  /* 今日果园状态条 */
+  var ticker = document.getElementById('lpTicker');
+  var tickerItems = ticker ? ticker.querySelectorAll('.lp-ticker-item') : [];
+  if (tickerItems.length > 1) {
+    var ti = 0;
+    var tickerTimer = null;
+    function showTicker(n) {
+      ti = (n + tickerItems.length) % tickerItems.length;
+      tickerItems.forEach(function (el, k) { el.classList.toggle('is-on', k === ti); });
+    }
+    function tickerPlay() {
+      if (reduce) return;
+      tickerTimer = setInterval(function () { showTicker(ti + 1); }, 3800);
+    }
+    function tickerStop() { clearInterval(tickerTimer); }
+    ticker.addEventListener('mouseenter', tickerStop);
+    ticker.addEventListener('mouseleave', tickerPlay);
+    tickerPlay();
+  }
+
+
+  /* AI 助手自动循环演示（两轮连续对话，无需点击） */
+  var chatBody = document.getElementById('lpChatBody');
+  var chatProgress = document.getElementById('lpChatProgress');
+  var chatStep = document.getElementById('lpChatStep');
+  var turns = [
+    {q: '最近有什么巡检计划？', tag: '巡检计划时间',
+     a: '最近的巡检计划是「B12 越冬期巡检」，计划日期 2026-12-10，状态待执行。',
+     note: '按巡检计划日期倒序，查询巡检计划表'},
+    {q: '那估产和异常点呢？', tag: '估产 + 复核',
+     a: '估产按时间范围取各果园最新记录、按产量排序；异常点优先看已标异常且未复核的影像。',
+     note: '估产：created_at → 每园最新 → 排序；异常：标记 + 复核状态 + 检测数'}
+  ];
+  function addBubble(cls, text, tag, note) {
+    if (!chatBody) return null;
+    var el = document.createElement('div');
+    el.className = 'lp-msg ' + cls;
+    if (tag) {
+      var t = document.createElement('span');
+      t.className = 'lp-msg-tag';
+      t.textContent = '理解：' + tag;
+      el.appendChild(t);
+    }
+    var p = document.createElement('span');
+    p.textContent = text;
+    el.appendChild(p);
+    if (note) {
+      var n = document.createElement('span');
+      n.className = 'lp-msg-note';
+      n.textContent = '查询路径：' + note;
+      el.appendChild(n);
+    }
+    chatBody.appendChild(el);
+    el.classList.add('is-show');
+    if (!reduce && el.animate) {
+      el.animate([
+        { opacity: 0, transform: 'translateY(9px) scale(.97)' },
+        { opacity: 1, transform: 'none' }
+      ], { duration: 360, easing: 'cubic-bezier(.2,.8,.25,1)' });
+    }
+    chatBody.scrollTop = chatBody.scrollHeight;
+    return el;
+  }
+  function setProgress(done) {
+    if (chatStep) chatStep.textContent = Math.min(done + 1, turns.length) + ' / ' + turns.length;
+    if (chatProgress) chatProgress.style.width = (done / turns.length * 100) + '%';
+  }
+  function showTyping() {
+    var typing = document.createElement('div');
+    typing.className = 'lp-msg ai lp-typing is-show';
+    typing.innerHTML = '<i></i><i></i><i></i>';
+    chatBody.appendChild(typing);
+    chatBody.scrollTop = chatBody.scrollHeight;
+    return typing;
+  }
+  function showTurn(index, animate) {
+    if (!chatBody) return;
+    var d = turns[index];
+    if (index === 0) {
+      chatBody.innerHTML = '';
+      chatBody.classList.remove('is-resetting');
+      setProgress(0);
+    }
+    addBubble('user', d.q);
+    if (!animate) {
+      addBubble('ai', d.a, d.tag, d.note);
+      setProgress(index + 1);
+      if (index + 1 < turns.length) showTurn(index + 1, false);
+      return;
+    }
+    var typing = showTyping();
+    window.setTimeout(function () {
+      if (typing.parentNode) typing.remove();
+      addBubble('ai', d.a, d.tag, d.note);
+      setProgress(index + 1);
+      if (index + 1 < turns.length) {
+        window.setTimeout(function () { showTurn(index + 1, true); }, 1300);
+      } else {
+        window.setTimeout(function () {
+          chatBody.classList.add('is-resetting');
+          window.setTimeout(function () { showTurn(0, true); }, 360);
+        }, 3600);
+      }
+    }, 850);
+  }
+  if (chatBody) {
+    if (reduce) {
+      showTurn(0, false);
+      var status = document.querySelector('.lp-chat-status span');
+      if (status) status.textContent = '静态演示';
+    } else {
+      window.setTimeout(function () { showTurn(0, true); }, 700);
+    }
+  }
+
+
+
+
   function show(n) {
     i = (n + slides.length) % slides.length;
     slides.forEach(function (s, k) { s.classList.toggle('is-on', k === i); });
     dots.forEach(function (d, k) { d.classList.toggle('is-on', k === i); });
   }
-  function play() { timer = setInterval(function () { show(i + 1); }, 5200); }
+  function play() {
+    if (reduce) return;
+    timer = setInterval(function () { show(i + 1); }, 5600);
+  }
   function stop() { clearInterval(timer); }
   dots.forEach(function (d, k) {
     d.addEventListener('click', function () { stop(); show(k); play(); });
   });
-  var hero = document.querySelector('.lp-hero');
-  hero.addEventListener('mouseenter', stop);
-  hero.addEventListener('mouseleave', play);
-  play();
+  if (hero) {
+    hero.addEventListener('mouseenter', stop);
+    hero.addEventListener('mouseleave', play);
+    if (!reduce && slidesWrap) {
+      hero.addEventListener('pointermove', function (e) {
+        var r = hero.getBoundingClientRect();
+        var x = (e.clientX - r.left) / r.width - 0.5;
+        var y = (e.clientY - r.top) / r.height - 0.5;
+        slidesWrap.style.transform = 'translate3d(' + (x * 12) + 'px,' + (y * 8) + 'px,0) scale(1.035)';
+      });
+      hero.addEventListener('pointerleave', function () { slidesWrap.style.transform = ''; });
+    }
+  }
+  if (slides.length) play();
+
+  /* 顶部滚动进度 */
+  var progress = document.getElementById('lpProgress');
+  function onScroll() {
+    if (!progress) return;
+    var h = document.documentElement.scrollHeight - window.innerHeight;
+    progress.style.width = (h > 0 ? (window.scrollY / h) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  /* 原图 / 识别结果拖动对比 */
+  var compare = document.getElementById('lpCompare');
+  if (compare) {
+    var range = compare.querySelector('.lp-compare-range');
+    function setPos(v) { compare.style.setProperty('--pos', Math.max(0, Math.min(100, v)) + '%'); }
+    if (range) range.addEventListener('input', function () { setPos(this.value); });
+    compare.addEventListener('pointermove', function (e) {
+      if (e.pointerType === 'mouse' && e.buttons !== 1) return;
+      var r = compare.getBoundingClientRect();
+      var v = ((e.clientX - r.left) / r.width) * 100;
+      setPos(v);
+      if (range) range.value = v;
+    });
+  }
+
+  /* 数字滚动 */
+  function animateCount(el) {
+    var target = parseInt(el.getAttribute('data-count') || '0', 10);
+    if (!target || reduce) { el.textContent = target; return; }
+    var start = performance.now(), duration = 900;
+    function tick(now) {
+      var p = Math.min(1, (now - start) / duration);
+      el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  /* 卡片轻微倾斜 */
+  document.querySelectorAll('.lp-tile').forEach(function (card) {
+    if (reduce) return;
+    card.addEventListener('pointermove', function (e) {
+      var r = card.getBoundingClientRect();
+      var x = (e.clientX - r.left) / r.width - 0.5;
+      var y = (e.clientY - r.top) / r.height - 0.5;
+      card.style.setProperty('--rx', (-y * 4).toFixed(2) + 'deg');
+      card.style.setProperty('--ry', (x * 5).toFixed(2) + 'deg');
+    });
+    card.addEventListener('pointerleave', function () {
+      card.style.setProperty('--rx', '0deg');
+      card.style.setProperty('--ry', '0deg');
+    });
+  });
+
+  /* 按钮涟漪 */
+  document.querySelectorAll('.lp-btn').forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      var r = btn.getBoundingClientRect();
+      var s = document.createElement('span');
+      s.className = 'lp-ripple';
+      s.style.left = (e.clientX - r.left) + 'px';
+      s.style.top = (e.clientY - r.top) + 'px';
+      btn.appendChild(s);
+      setTimeout(function () { s.remove(); }, 650);
+    });
+  });
 
   if ('IntersectionObserver' in window) {
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
-        if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
+        if (e.isIntersecting) {
+          e.target.classList.add('is-in');
+          e.target.querySelectorAll('[data-count]').forEach(animateCount);
+          io.unobserve(e.target);
+        }
       });
     }, { threshold: 0.12 });
-    document.querySelectorAll('.lp-tile, .lp-steps > div, .lp-stat-grid > div').forEach(function (el) { io.observe(el); });
+    document.querySelectorAll('.lp-tile, .lp-steps > div, .lp-stat-grid > div, .lp-gallery figure, .lp-compare').forEach(function (el) { io.observe(el); });
   } else {
-    document.querySelectorAll('.lp-tile, .lp-steps > div, .lp-stat-grid > div').forEach(function (el) { el.classList.add('is-in'); });
+    document.querySelectorAll('.lp-tile, .lp-steps > div, .lp-stat-grid > div, .lp-gallery figure, .lp-compare').forEach(function (el) { el.classList.add('is-in'); });
+    document.querySelectorAll('[data-count]').forEach(animateCount);
   }
 })();
 </script>

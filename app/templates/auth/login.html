@@ -1,3 +1,4 @@
+{% from '_icons.html' import brand_mark %}
 {% set title = "登录" %}
 <!doctype html>
 <html lang="zh-CN">
@@ -11,7 +12,7 @@
   <a class="login-back" href="{{ url_for('main.landing') }}">‹ 返回首页</a>
   <div class="login-card">
     <div class="login-brand">
-      <div class="logo">🍊</div>
+      <div class="logo">{{ brand_mark() }}</div>
       <h1>陈皮柑果园智慧管理系统</h1>
       <p class="muted">巡检 · 识别 · 估产 · 报表</p>
     </div>
@@ -26,9 +27,8 @@
       <input name="password" type="password" autocomplete="current-password" required>
       <button class="btn login-btn" type="submit">登 录</button>
     </form>
-    <p class="hint login-hint">首次使用：管理员账号 admin，初始密码见 README 或 .env 中的 ADMIN_PASSWORD。</p>
-  </div>
-  <p class="login-foot">广东交通职业技术学院 · 人工智能技术应用专业 · 毕业设计</p>
+    <p class="hint login-hint">还没有账号？<a href="{{ url_for('auth.register') }}">注册普通用户</a></p>
+    </div>
 </div>
 </body>
 </html>

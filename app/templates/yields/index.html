@@ -1,6 +1,7 @@
-{% extends 'base.html' %}{% from 'macros.html' import confirm_delete %}{% block title %}产量估算{% endblock %}
+{% extends 'base.html' %}{% from 'macros.html' import confirm_delete %}{% from '_visuals.html' import feature %}{% block title %}产量估算{% endblock %}
 {% block content %}
-<div class="page-head"><h1>产量估算</h1><a class="btn" href="{{ url_for('yields.create') }}">+ 新建估产</a></div>
+<div class="page-head"><h1>产量估算</h1>{% if current_user and current_user.is_admin %}<a class="btn" href="{{ url_for('yields.create') }}">+ 新建估产</a>{% endif %}</div>
+{{ feature('img/scene/scene-harvest-basket.jpg', '从果到产', '每个数字都能回到样本', '样本树数、平均果数、校正系数、单果重全部保存；估产不是拍脑袋，可以复核、可以对比实际采收。', true) }}
 <div class="card"><form class="filters" method="get">
 <div><label>果园</label><select name="orchard_id"><option value="">全部</option>{% for o in orchards %}<option value="{{ o.id }}" {{ 'selected' if o.id==oid }}>{{ o.name }}</option>{% endfor %}</select></div>
 <div><label>层级</label><select name="level"><option value="">全部</option>{% for l in levels %}<option {{ 'selected' if l==level }}>{{ l }}</option>{% endfor %}</select></div>
@@ -24,13 +25,13 @@
 </div>
 {% if items %}<div class="card"><h2>估产对比（按记录）</h2><div class="chart-box"><canvas id="yc"></canvas></div></div>{% endif %}
 <div class="card">{% if items %}
-<table><tr><th>#</th><th>层级</th><th>果园 / 地块</th><th>来源批次</th><th>样本果/树</th><th>目标树数</th><th>校正</th><th>单果重(g)</th><th>预计果数</th><th>预计产量(kg)</th><th>时间</th><th></th></tr>
+<table><tr><th>#</th><th>层级</th><th>果园 / 地块</th><th>来源批次</th><th>样本果/树</th><th>目标树数</th><th>校正</th><th>单果重(g)</th><th>预计果数</th><th>预计产量 / 区间</th><th>时间</th><th></th></tr>
 {% for y in items %}<tr><td><a href="{{ url_for('yields.detail', yid=y.id) }}">{{ y.id }}</a></td><td>{{ y.level }}{% if y.is_demo %} <span class="badge b-demo">演示</span>{% endif %}</td>
 <td>{{ y.orchard.name }}{% if y.plot %} / {{ y.plot.code }}{% endif %}</td><td>{{ y.plan.name if y.plan else '—' }}</td>
 <td>{{ y.sample_fruit_count }}/{{ y.sample_tree_count }}</td><td>{{ y.target_tree_count|num }}</td><td>{{ y.correction_factor }}</td><td>{{ y.avg_fruit_weight_g|num }}</td>
-<td>{{ y.est_fruit_count|round|int }}</td><td><b>{{ y.est_yield_kg|num }}</b></td><td>{{ y.created_at|dt }}</td>
-<td class="nowrap"><a class="btn sm o" href="{{ url_for('yields.detail', yid=y.id) }}">详情</a> {{ confirm_delete(url_for('yields.delete', yid=y.id)) }}</td></tr>{% endfor %}</table>
-{% else %}<div class="empty">暂无估产记录。估产需先有已识别的巡检影像，并在影像上填写样本树数。</div>{% endif %}</div>
+<td>{{ y.est_fruit_count|round|int }}</td><td><b>{{ y.est_yield_kg|num }}</b><br><span class="range-note">{{ y.interval.low|num }}–{{ y.interval.high|num }} kg · {{ y.interval.confidence }}可信</span></td><td>{{ y.created_at|dt }}</td>
+<td class="nowrap"><a class="btn sm o" href="{{ url_for('yields.detail', yid=y.id) }}">详情</a> {% if current_user and current_user.is_admin %}{{ confirm_delete(url_for('yields.delete', yid=y.id)) }}{% endif %}</td></tr>{% endfor %}</table>
+{% else %}<div class="empty">暂无估产记录。估产需先有已识别的巡检影像，并在影像上填写样本树数{% if current_user and current_user.is_admin %}；由管理员执行估产{% endif %}。</div>{% endif %}</div>
 {% endblock %}
 {% block scripts %}{% if items %}<script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script><script>
 const items={{ items|map(attribute='id')|list|tojson }};

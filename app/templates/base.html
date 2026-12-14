@@ -1,8 +1,13 @@
-{% from '_icons.html' import nav_icon %}
+{% from '_icons.html' import nav_icon, brand_mark %}
+{% set ep = request.endpoint or '' %}
+{% set section = ep.split('.')[0] %}
+{% set nav_items = [('main','首页驾驶舱'),('weather','天气预警'),('orchards','果园管理'),('plots','地块管理'),('plans','巡检计划'),('images','影像管理'),('live','实时识别'),('results','识别结果'),('yields','产量估算'),('harvest','采收记录'),('reports','报表中心'),('assistant','业务助手')] %}
+
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f2f2f7">
 <title>{% block title %}{% endblock %} - 陈皮柑果园智慧管理系统</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
@@ -10,18 +15,22 @@
 <div class="layout">
   <aside class="sidebar">
     <a class="brand" href="{{ url_for('main.landing') }}" title="返回首页">
-      <div class="logo">🍊</div>
+      <div class="logo">{{ brand_mark() }}</div>
       <div>陈皮柑果园<br>智慧管理系统<small>巡检 · 识别 · 估产 · 报表</small></div>
     </a>
     <nav>
-      {% set ep = request.endpoint or '' %}
-      {% for bp_name, label in [('main','首页驾驶舱'),('orchards','果园管理'),('plots','地块管理'),('plans','巡检计划'),('images','影像管理'),('live','实时识别'),('results','识别结果'),('yields','产量估算'),('harvest','采收记录'),('reports','报表中心'),('assistant','业务助手'),('database','数据浏览')] %}
+      {% for bp_name, label in nav_items %}
       <a href="{{ url_for(bp_name + ('.dashboard' if bp_name=='main' else '.index')) }}" class="{{ 'active' if ep.split('.')[0]==bp_name }}">{{ nav_icon(bp_name) }}<span>{{ label }}</span></a>
       {% endfor %}
+      {% if current_user and current_user.is_admin %}
+      <a href="{{ url_for('database.index') }}" class="{{ 'active' if ep.split('.')[0]=='database' }}">{{ nav_icon('database') }}<span>数据浏览</span></a>
+      <a href="{{ url_for('admin.users') }}" class="{{ 'active' if ep.split('.')[0]=='admin' }}">{{ nav_icon('admin') }}<span>用户管理</span></a>
+      {% endif %}
     </nav>
+    <div class="sidebar-status"><span class="dot"></span>本地运行 · 数据实时</div>
     {% if current_user %}
     <div class="sidebar-user">
-      <div class="u-name">{{ current_user.name }}<span class="u-role">{{ current_user.role }}</span></div>
+      <div class="u-name"><span class="u-avatar">{{ current_user.name[0] }}</span>{{ current_user.name }}<span class="u-role {{ 'admin' if current_user.is_admin }}">{{ current_user.role }}</span></div>
       <div class="u-actions">
         <a href="{{ url_for('auth.password') }}">修改密码</a>
         <form method="post" action="{{ url_for('auth.logout') }}"><button type="submit">退出</button></form>
@@ -39,6 +48,35 @@
     {% block content %}{% endblock %}
   </main>
 </div>
+
+{% if current_user %}
+<nav class="mobile-tabs" aria-label="快捷导航">
+  <a href="{{ url_for('main.dashboard') }}" class="{{ 'active' if ep.split('.')[0]=='main' }}">{{ nav_icon('main') }}<span>驾驶舱</span></a>
+  <a href="{{ url_for('weather.index') }}" class="{{ 'active' if ep.split('.')[0]=='weather' }}">{{ nav_icon('weather') }}<span>天气</span></a>
+  <a href="{{ url_for('plans.index') }}" class="{{ 'active' if ep.split('.')[0]=='plans' }}">{{ nav_icon('plans') }}<span>巡检</span></a>
+  <a href="{{ url_for('images.index') }}" class="{{ 'active' if ep.split('.')[0]=='images' }}">{{ nav_icon('images') }}<span>影像</span></a>
+  <button type="button" id="moreTab" class="tab-more {{ 'active' if ep.split('.')[0] not in ['main','weather','plans','images'] }}"><span class="dots">⋯</span><span>更多</span></button>
+</nav>
+<div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+<section class="sheet" id="moreSheet" hidden aria-label="更多功能">
+  <div class="sheet-handle"></div>
+  <div class="sheet-head"><div><h3>全部功能</h3><p class="sheet-user">{{ current_user.name }} · {{ current_user.role }}</p></div><button type="button" class="sheet-close" id="sheetClose">完成</button></div>
+  <div class="sheet-nav">
+    {% for bp_name, label in nav_items %}
+    <a href="{{ url_for(bp_name + ('.dashboard' if bp_name=='main' else '.index')) }}" class="{{ 'active' if ep.split('.')[0]==bp_name }}">{{ nav_icon(bp_name) }}<span>{{ label }}</span></a>
+    {% endfor %}
+    {% if current_user.is_admin %}
+    <a href="{{ url_for('database.index') }}" class="{{ 'active' if ep.split('.')[0]=='database' }}">{{ nav_icon('database') }}<span>数据浏览</span></a>
+    <a href="{{ url_for('admin.users') }}" class="{{ 'active' if ep.split('.')[0]=='admin' }}">{{ nav_icon('admin') }}<span>用户管理</span></a>
+    {% endif %}
+  </div>
+  <div class="sheet-actions">
+    <a href="{{ url_for('auth.password') }}">修改密码</a>
+    <form method="post" action="{{ url_for('auth.logout') }}"><button type="submit">退出登录</button></form>
+  </div>
+</section>
+{% endif %}
+
 <div id="lightbox"><img alt="放大查看"></div>
 <script>
 document.addEventListener('click', function (e) {
@@ -50,7 +88,28 @@ document.addEventListener('click', function (e) {
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape') document.getElementById('lightbox').classList.remove('on');
 });
+(function () {
+  var more = document.getElementById('moreTab');
+  var sheet = document.getElementById('moreSheet');
+  var backdrop = document.getElementById('sheetBackdrop');
+  var close = document.getElementById('sheetClose');
+  if (!more || !sheet || !backdrop) return;
+  function open() {
+    sheet.hidden = false; backdrop.hidden = false;
+    document.body.classList.add('sheet-open');
+  }
+  function hide() {
+    sheet.hidden = true; backdrop.hidden = true;
+    document.body.classList.remove('sheet-open');
+  }
+  more.addEventListener('click', open);
+  backdrop.addEventListener('click', hide);
+  if (close) close.addEventListener('click', hide);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
+  window.addEventListener('resize', function () { if (window.innerWidth > 820) hide(); });
+})();
 </script>
+<script src="{{ url_for('static', filename='js/ui.js') }}" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

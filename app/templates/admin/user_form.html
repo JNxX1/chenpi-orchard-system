@@ -1,0 +1,19 @@
+{% extends 'base.html' %}{% from 'macros.html' import field %}{% block title %}新建用户{% endblock %}
+{% block content %}
+<div class="page-head"><h1>新建用户</h1><a class="btn o" href="{{ url_for('admin.users') }}">返回用户列表</a></div>
+<div class="card"><form method="post">
+  <div class="form-grid">
+    {{ field('username', '用户名', form.username, required=true, hint='3–20 位中文 / 字母 / 数字 / 下划线') }}
+    {{ field('display_name', '显示名（可空）', form.display_name, hint='最多 50 个字符') }}
+    <div>
+      <label for="role">角色</label>
+      <select id="role" name="role">
+        {% for r in roles %}<option value="{{ r }}" {{ 'selected' if r == form.role }}>{{ r }}</option>{% endfor %}
+      </select>
+      <div class="hint">管理员可管理用户与基础数据；普通用户只能查看和执行日常操作。</div>
+    </div>
+    {{ field('password', '初始密码', '', type='password', required=true, hint='至少 6 位；用户首次登录会被要求修改') }}
+  </div>
+  <p><button class="btn" type="submit">创建用户</button> <a class="btn o" href="{{ url_for('admin.users') }}">取消</a></p>
+</form></div>
+{% endblock %}

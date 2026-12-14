@@ -19,7 +19,8 @@ img{max-width:100%;display:block}
   border-bottom:1px solid rgba(0,0,0,.06)}
 .lp-nav-inner{max-width:1180px;margin:0 auto;height:100%;padding:0 24px;display:flex;align-items:center;gap:28px}
 .lp-logo{font-size:14px;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:7px}
-.lp-mark{font-size:16px}
+.lp-mark{width:24px;height:24px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#ffb340,#ff8a00);color:#fff;box-shadow:0 2px 6px rgba(255,140,0,.25)}
+.lp-mark .brand-mark{width:18px;height:18px}
 .lp-links{display:flex;gap:26px;margin-left:8px;flex:1}
 .lp-links a{font-size:12px;color:#3a3a3c;transition:color .2s}
 .lp-links a:hover{color:#000}
@@ -149,4 +150,146 @@ img{max-width:100%;display:block}
   .lp-module{min-width:25%}
   .lp-cta .lp-btn{width:100%;text-align:center}
   .lp-cta{width:100%}
+}
+
+
+/* 首屏动词轮换 */
+.lp-verb{display:inline-block;min-width:4.1em;background:linear-gradient(90deg,#ffe4b0,#ffb340);-webkit-background-clip:text;background-clip:text;color:transparent;transition:opacity .26s ease,transform .26s ease}
+.lp-verb.is-out{opacity:0;transform:translateY(7px)}
+
+/* 今日果园状态条 */
+.lp-ticker{background:#fff;border-bottom:1px solid var(--line);height:42px;display:flex;align-items:center;overflow:hidden}
+.lp-ticker-inner{display:flex;align-items:center;gap:14px;width:100%;min-width:0}
+.lp-ticker-label{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:650;letter-spacing:.08em;color:var(--ink);white-space:nowrap}
+.lp-ticker-label i{width:6px;height:6px;border-radius:50%;background:#54d16b;box-shadow:0 0 0 0 rgba(84,209,107,.45);animation:lpLive 1.8s infinite}
+.lp-ticker-track{position:relative;flex:1;height:18px;min-width:0;overflow:hidden}
+.lp-ticker-item{position:absolute;left:0;right:0;top:0;font-size:11.5px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transform:translateY(7px);transition:opacity .35s ease,transform .35s ease}
+.lp-ticker-item.is-on{opacity:1;transform:none}
+.lp-ticker-note{font-size:9.5px;color:#a1a1a6;white-space:nowrap}
+@media(max-width:560px){
+  .lp-ticker{height:38px}
+  .lp-ticker-inner{gap:9px}
+  .lp-ticker-item{font-size:10.5px}
+  .lp-ticker-note{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .lp-verb{transition:none}
+  .lp-ticker-item{transition:none}
+}
+
+
+
+/* AI 助手展示 */
+.lp-ai{background:linear-gradient(145deg,#0d1410,#16251b 55%,#1d3323);color:#fff;padding:96px 0}
+.lp-ai .lp-h2{color:#fff}
+.lp-ai .lp-lead{color:rgba(255,255,255,.66);max-width:560px;margin-bottom:22px}
+.lp-ai .lp-kicker{color:#ffb340}
+.lp-ai-grid{display:grid;grid-template-columns:.95fr 1.15fr;gap:44px;align-items:center}
+.lp-ai-points{list-style:none;padding:0;margin:0 0 28px;display:grid;gap:9px;font-size:13.5px;color:rgba(255,255,255,.78)}
+.lp-ai-points li{position:relative;padding-left:20px}
+.lp-ai-points li::before{content:"→";position:absolute;left:0;color:#ffb340}
+.lp-chat{background:#101713;border:1px solid rgba(255,255,255,.13);border-radius:24px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.lp-chat-bar{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid rgba(255,255,255,.09);font-size:12px;color:rgba(255,255,255,.82);background:rgba(255,255,255,.03)}
+.lp-chat-dots{display:flex;gap:4px}
+.lp-chat-dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.3)}
+.lp-chat-live{margin-left:auto;font-size:9.5px;color:#9fe3b0;background:rgba(52,199,89,.12);border-radius:999px;padding:3px 8px}
+.lp-chat-body{padding:18px;height:360px;overflow:auto;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth;transition:opacity .3s ease,transform .3s ease}
+.lp-chat-body.is-resetting{opacity:.12;transform:translateY(-4px)}
+.lp-msg{max-width:88%;padding:9px 12px;border-radius:14px;font-size:12px;line-height:1.65;display:flex;flex-direction:column;gap:4px;opacity:1;transform:none}
+.lp-msg.is-show{opacity:1;transform:none}
+@media print{.lp-msg{opacity:1!important;transform:none!important}}
+.lp-msg.ai{background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.08);color:rgba(255,255,255,.88);align-self:flex-start;border-bottom-left-radius:5px}
+.lp-msg.user{background:linear-gradient(135deg,#ffb340,#ff8a00);color:#1d1d1f;align-self:flex-end;border-bottom-right-radius:5px;font-weight:500}
+.lp-msg-tag{font-size:8.5px;color:#ffcf7a;letter-spacing:.03em}
+.lp-msg-note{align-self:flex-start;font-size:9.5px;color:rgba(255,255,255,.42);padding-left:2px;line-height:1.5}
+.lp-msg .lp-msg-note{font-size:9px;line-height:1.5;color:rgba(255,255,255,.4);margin-top:2px;align-self:auto;padding-left:0}
+.lp-typing{flex-direction:row;gap:5px;align-items:center;width:44px;height:30px;justify-content:center}
+.lp-typing i{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.6);animation:lpTyping 1s infinite}
+.lp-typing i:nth-child(2){animation-delay:.15s}
+.lp-typing i:nth-child(3){animation-delay:.3s}
+@keyframes lpTyping{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-3px);opacity:1}}
+.lp-chat-chips{display:flex;gap:7px;flex-wrap:wrap;padding:0 16px 16px}
+.lp-chat-chips button{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:rgba(255,255,255,.78);border-radius:999px;padding:7px 10px;font-size:10.5px;cursor:pointer;font-family:inherit;text-align:left;transition:all .2s}
+.lp-chat-chips button:hover,.lp-chat-chips button.is-on{background:rgba(255,179,64,.16);border-color:rgba(255,179,64,.55);color:#ffd18a}
+.lp-ai .lp-btn{background:#ff9500;color:#1d1d1f;font-weight:650}
+.lp-ai .lp-btn:hover{background:#ffb340}
+
+@media(max-width:980px){
+  .lp-ai{padding:70px 0}
+  .lp-ai-grid{grid-template-columns:1fr;gap:28px}
+  .lp-ai .lp-lead{max-width:none}
+  .lp-chat-body{height:320px}
+}
+@media(max-width:560px){
+  .lp-chat-body{height:300px;padding:14px}
+  .lp-msg{max-width:94%;font-size:11.5px}
+  .lp-chat-chips{padding:0 12px 12px}
+  .lp-chat-chips button{font-size:10px}
+}
+
+
+/* AI 自动循环状态 */
+.lp-chat-progress{height:2px;background:rgba(255,255,255,.07)}
+.lp-chat-progress span{display:block;height:100%;width:33.33%;background:linear-gradient(90deg,#ffb340,#ff8a00);transition:width .45s ease}
+.lp-chat-status{display:flex;align-items:center;gap:7px;padding:10px 16px 14px;font-size:10px;color:rgba(255,255,255,.46)}
+.lp-chat-status i{width:6px;height:6px;border-radius:50%;background:#54d16b;box-shadow:0 0 0 0 rgba(84,209,107,.5);animation:lpLive 1.8s infinite}
+.lp-chat-status em{margin-left:auto;font-style:normal;letter-spacing:.08em;color:rgba(255,255,255,.6)}
+@keyframes lpLive{0%{box-shadow:0 0 0 0 rgba(84,209,107,.45)}70%{box-shadow:0 0 0 7px rgba(84,209,107,0)}100%{box-shadow:0 0 0 0 rgba(84,209,107,0)}}
+
+@media(prefers-reduced-motion:reduce){
+  .lp-typing i{animation:none}
+  .lp-chat-body{scroll-behavior:auto;transition:none}
+  .lp-msg{animation:none;opacity:1;transform:none}
+}
+
+
+/* 顶部滚动进度 */
+.lp-progress{position:fixed;top:0;left:0;height:2px;width:0;z-index:100;background:linear-gradient(90deg,#ffb340,#ff6b00);box-shadow:0 0 12px rgba(255,149,0,.55);transition:width .08s linear}
+
+.lp-slides{transition:transform .35s ease-out;will-change:transform}
+
+/* 按钮涟漪 */
+.lp-btn{position:relative;overflow:hidden}
+.lp-ripple{position:absolute;width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.55);transform:translate(-50%,-50%) scale(0);animation:lpRipple .65s ease-out forwards;pointer-events:none}
+@keyframes lpRipple{to{transform:translate(-50%,-50%) scale(18);opacity:0}}
+
+/* 卡片轻微 3D 倾斜 */
+.lp-tile{--rx:0deg;--ry:0deg}
+.lp-tile.is-in{transform:perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));transform-style:preserve-3d}
+.lp-tile:hover{box-shadow:0 22px 60px rgba(0,0,0,.12)}
+
+/* 原图 / 识别结果拖动对比 */
+.lp-compare{position:relative;height:470px;border-radius:18px;overflow:hidden;background:#111;border:1px solid rgba(255,255,255,.1);box-shadow:0 30px 80px rgba(0,0,0,.5);touch-action:none}
+.lp-compare img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;max-width:none;border:0;border-radius:0;box-shadow:none}
+.lp-tile.dark .lp-tile-media .lp-compare img{box-shadow:none}
+.lp-compare-before{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--pos)) 0 0);z-index:2}
+.lp-compare-after{z-index:1;filter:saturate(1.02)}
+.lp-compare-line{position:absolute;top:0;bottom:0;left:var(--pos);width:2px;background:#fff;z-index:4;box-shadow:0 0 14px rgba(0,0,0,.45);transform:translateX(-1px)}
+.lp-compare-line span{position:absolute;top:50%;left:50%;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.92);transform:translate(-50%,-50%);box-shadow:0 4px 18px rgba(0,0,0,.25)}
+.lp-compare-line span::before,.lp-compare-line span::after{content:"";position:absolute;top:50%;width:7px;height:7px;border-top:1.8px solid #1d1d1f;border-left:1.8px solid #1d1d1f}
+.lp-compare-line span::before{left:10px;transform:translateY(-50%) rotate(-45deg)}
+.lp-compare-line span::after{right:10px;transform:translateY(-50%) rotate(135deg)}
+.lp-compare-tag{position:absolute;top:14px;z-index:5;font-size:10px;color:#fff;background:rgba(0,0,0,.48);border:1px solid rgba(255,255,255,.2);border-radius:99px;padding:4px 9px;backdrop-filter:blur(8px)}
+.lp-compare-tag.tag-before{left:14px}
+.lp-compare-tag.tag-after{right:14px}
+.lp-compare-range{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;z-index:6}
+.lp-compare-hint{display:block;margin-top:9px;text-align:center;font-size:10.5px;color:rgba(255,255,255,.55);letter-spacing:.02em}
+
+/* 实景图入场 */
+.lp-gallery figure{opacity:0;transform:translateY(16px);transition:opacity .6s ease,transform .6s ease}
+.lp-gallery figure.is-in{opacity:1;transform:none}
+.lp-gallery figure:hover{box-shadow:0 24px 60px rgba(0,0,0,.16)}
+
+@media(max-width:980px){
+  .lp-compare{height:360px}
+}
+@media(max-width:560px){
+  .lp-compare{height:320px}
+  .lp-compare-line span{width:32px;height:32px}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .lp-progress,.lp-slides,.lp-tile,.lp-gallery figure{transition:none}
+  .lp-tile.is-in{transform:none}
+  .lp-ripple{display:none}
 }

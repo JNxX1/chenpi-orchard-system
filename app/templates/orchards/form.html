@@ -11,8 +11,92 @@
   {{ field('planting_date','种植时间', form.get('planting_date', orchard.planting_date), type='date') }}
   {{ field('density','种植密度（株/亩）', form.get('density', orchard.density), type='number', attrs='step="0.1" min="0"') }}
   {{ field('expected_trees','预计株数', form.get('expected_trees', orchard.expected_trees), type='number', attrs='min="0"', hint='全园估产的目标树数；为空时使用各地块株数之和') }}
+
+  <div class="full location-picker">
+    <label>天气定位</label>
+    <div class="location-search-row">
+      <input id="placeQuery" type="text" placeholder="输入地点名，如 新会区、江门市" autocomplete="off">
+      <button type="button" class="btn sm" id="placeSearch">搜索地点</button>
+    </div>
+    <div id="placeResults" class="place-results" hidden></div>
+    <div class="place-presets" aria-label="常用地点">
+      {% for name, lat, lon in [
+        ('新会区', 22.4585, 113.0325), ('江门市', 22.5789, 113.0819),
+        ('广州市', 23.1291, 113.2644), ('深圳市', 22.5431, 114.0579),
+        ('珠海市', 22.2707, 113.5767), ('中山市', 22.5176, 113.3926),
+        ('佛山市', 23.0215, 113.1214), ('东莞市', 23.0207, 113.7518),
+        ('惠州市', 23.1115, 114.4161), ('阳江市', 21.8579, 111.9822),
+        ('湛江市', 21.2707, 110.3594), ('汕头市', 23.3541, 116.6819)
+      ] %}
+      <button type="button" class="place-chip" data-lat="{{ lat }}" data-lon="{{ lon }}" data-name="{{ name }}">{{ name }}</button>
+      {% endfor %}
+      <button type="button" class="place-chip ghost" id="placeClear">使用默认位置（新会）</button>
+    </div>
+    <div class="hint">选地点或搜索后会自动填入下面的经纬度；乡镇可先选所属区/市。留空则使用默认位置（新会）。</div>
+  </div>
+
+  {{ field('latitude','纬度', form.get('latitude', orchard.latitude), type='number', attrs='step="0.0001" min="-90" max="90"', hint='选中地点后自动填入；也可手改') }}
+  {{ field('longitude','经度', form.get('longitude', orchard.longitude), type='number', attrs='step="0.0001" min="-180" max="180"', hint='如新会区约 113.03；与纬度同时填写才生效') }}
   <div class="full"><label>备注</label><textarea name="remark">{{ form.get('remark', orchard.remark or '') }}</textarea></div>
 </div>
 <p><button class="btn">保存</button> <a class="btn o" href="{{ url_for('orchards.detail', oid=orchard.id) if orchard.id else url_for('orchards.index') }}">取消</a></p>
 </form></div>
 {% endblock %}
+{% block scripts %}<script>
+(function(){
+  var query = document.getElementById('placeQuery');
+  var search = document.getElementById('placeSearch');
+  var results = document.getElementById('placeResults');
+  var lat = document.getElementById('latitude');
+  var lon = document.getElementById('longitude');
+  var region = document.getElementById('region');
+  function fill(name, latitude, longitude) {
+    lat.value = latitude;
+    lon.value = longitude;
+    if (region && !region.value) region.value = name;
+    if (results) results.hidden = true;
+  }
+  document.querySelectorAll('.place-chip[data-lat]').forEach(function(b){
+    b.addEventListener('click', function(){ fill(b.dataset.name, b.dataset.lat, b.dataset.lon); });
+  });
+  var clear = document.getElementById('placeClear');
+  if (clear) clear.addEventListener('click', function(){ lat.value=''; lon.value=''; if (results) results.hidden=true; });
+  async function doSearch(){
+    var q = (query.value || '').trim();
+    if (!q) { query.focus(); return; }
+    search.disabled = true; search.textContent = '搜索中…';
+    results.hidden = false; results.innerHTML = '<div class="place-empty">正在找地点…</div>';
+    try {
+      var r = await fetch('{{ url_for("weather.geocode") }}?q=' + encodeURIComponent(q));
+      var d = await r.json();
+      if (!d.results || !d.results.length) {
+        results.innerHTML = '<div class="place-empty">没有找到，换个写法试试（例如“新会区”）</div>';
+      } else {
+        results.innerHTML = '';
+        d.results.forEach(function(item){
+          var b = document.createElement('button');
+          b.type = 'button'; b.className = 'place-result';
+          var title = document.createElement('b'); title.textContent = item.name || '';
+          var sub = document.createElement('span'); sub.textContent = [item.admin1, item.country].filter(Boolean).join(' · ');
+          var coord = document.createElement('em'); coord.textContent = item.latitude + ', ' + item.longitude;
+          b.appendChild(title); b.appendChild(sub); b.appendChild(coord);
+          if (item.source === 'ai') {
+            var ai = document.createElement('span');
+            ai.className = 'place-ai';
+            ai.textContent = 'AI 推测，请确认';
+            b.appendChild(ai);
+          }
+          b.addEventListener('click', function(){ fill(item.name, item.latitude, item.longitude); });
+          results.appendChild(b);
+        });
+      }
+    } catch (e) {
+      results.innerHTML = '<div class="place-empty">搜索失败，请检查网络后重试</div>';
+    } finally {
+      search.disabled = false; search.textContent = '搜索地点';
+    }
+  }
+  search.addEventListener('click', doSearch);
+  query.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); doSearch(); } });
+})();
+</script>{% endblock %}

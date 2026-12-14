@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% block title %}实时识别{% endblock %}
+{% extends 'base.html' %}{% from '_icons.html' import nav_icon %}{% block title %}实时识别{% endblock %}
 {% block content %}
 <div class="page-head">
   <h1>实时识别</h1>
@@ -11,17 +11,26 @@
       <video id="video" playsinline muted hidden></video>
       <img id="still" alt="待识别图片" hidden>
       <div class="live-empty" id="empty">
-        <div class="live-empty-icon">📷</div>
-        <p>点击「开启摄像头」实时框选果实，<br>或选择一张果园照片试识别。</p>
+        <div class="live-empty-icon">{{ nav_icon('live') }}</div>
+        <p>点击「开启摄像头」实时框选果实，<br>或选择一张果园图片 / 一段巡检视频试识别。</p>
       </div>
       <canvas id="overlay"></canvas>
       <div class="live-flash" id="flash"></div>
     </div>
+    <div class="live-summary" id="liveSummary" hidden>
+      <div class="ls-total"><span class="ls-label" id="sumLabel">总数</span><b id="sumTotal">—</b></div>
+      <div class="ls-total" id="uniqueBlock" hidden><span class="ls-label">跟踪唯一数（近似）</span><b id="sumUnique">0</b></div>
+      <div class="ls-block"><span class="ls-label">成熟度（颜色估算）</span><div class="ls-chips" id="sumMaturity"></div></div>
+      <div class="ls-block"><span class="ls-label">相对大小</span><div class="ls-chips" id="sumSize"></div></div>
+      <div class="ls-meta" id="sumMeta"></div>
+    </div>
+    <div class="live-final" id="finalSummary" hidden></div>
     <div class="live-controls">
       <button class="btn" id="startBtn">开启摄像头</button>
       <button class="btn o" id="stopBtn" disabled>停止</button>
       <label class="btn o file-btn">选择图片<input type="file" id="fileInput" accept="image/*" hidden></label>
-      <span class="hint" id="msg">首次使用需允许浏览器访问摄像头；笔记本没有摄像头时可用图片测试。</span>
+      <label class="btn o file-btn">选择视频<input type="file" id="videoInput" accept="video/mp4,video/webm,video/quicktime,video/x-msvideo,video/x-matroska,.mp4,.webm,.mov,.m4v,.avi,.mkv" hidden></label>
+      <span class="hint" id="msg">首次使用需允许浏览器访问摄像头；也可以直接选择图片或本地视频。</span>
     </div>
   </div>
 
@@ -54,7 +63,9 @@
       <div class="big"><span>估算产值</span><b id="estValue">—</b></div>
     </div>
     <p class="hint">按“当前帧检出数 ÷ 样本树数 × 全园株数 × 校正系数”估算；结果仅作现场参考，正式估产请到「产量估算」。</p>
-    <div class="divider"></div>    <p class="hint">画面只在内存中处理，不做存储；要归档请到「影像管理 → 上传影像」。</p>
+    <div class="divider"></div>
+    <p class="hint">画面只在内存中处理，不做存储；要归档请到「影像管理 → 上传影像」。</p>
+    <p class="hint">实时视频为逐帧检测 + 轻量跟踪；视频约每 0.2 秒送检一次。框上的 #ID 是跟踪编号，「跟踪唯一数」只统计确认出现≥3帧的编号，是近似值：遮挡、镜头移动、目标进出画面会造成重复或漏计，不是人工实测。</p>
     <p class="hint">当前模型：<code>{{ status.model_path.split('\\')[-1] if status.model_path else '—' }}</code>{% if status.yolo_ready %}（YOLO）{% else %}（演示模式）{% endif %}</p>
   </aside>
 </div>
@@ -75,9 +86,22 @@
   const startBtn = document.getElementById('startBtn');
   const stopBtn = document.getElementById('stopBtn');
   const fileInput = document.getElementById('fileInput');
+  const videoInput = document.getElementById('videoInput');
+  const liveSummary = document.getElementById('liveSummary');
+  const sumTotal = document.getElementById('sumTotal');
+  const sumLabel = document.getElementById('sumLabel');
+  const uniqueBlock = document.getElementById('uniqueBlock');
+  const sumUnique = document.getElementById('sumUnique');
+  const sumMaturity = document.getElementById('sumMaturity');
+  const sumSize = document.getElementById('sumSize');
+  const sumMeta = document.getElementById('sumMeta');
+  const finalSummary = document.getElementById('finalSummary');
 
   let stream = null, timer = null, busy = false, boxes = [], last = 0, active = false;
   let srcW = 1, srcH = 1, lastCount = 0;
+  let videoMode = false, videoUrl = null;
+  let videoFrames = 0, videoSum = 0, videoMax = 0, videoLast = 0;
+  let trackSession = null, videoUnique = 0;
 
   const orchard = document.getElementById('orchard');
   const estFruit = document.getElementById('estFruit');
@@ -128,7 +152,6 @@
     const cw = canvas.clientWidth, ch = canvas.clientHeight;
     ctx.clearRect(0, 0, cw, ch);
     if (!boxes.length || !srcW || !srcH) return;
-    // 与 object-fit: contain 对齐：先算出画面在舞台中的实际显示区域
     const ar = srcW / srcH, car = cw / ch;
     let w = cw, h = ch, ox = 0, oy = 0;
     if (ar > car) { h = cw / ar; oy = (ch - h) / 2; } else { w = ch * ar; ox = (cw - w) / 2; }
@@ -142,8 +165,8 @@
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(x, y, bw, bh, 6); else ctx.rect(x, y, bw, bh);
       ctx.fill(); ctx.stroke();
-      if (b.conf != null) {
-        const label = b.conf.toFixed(2);
+      const label = b.display_id ? '#' + b.display_id : (!videoMode && b.conf != null ? b.conf.toFixed(2) : '');
+      if (label) {
         const tw = ctx.measureText(label).width + 10;
         ctx.fillStyle = 'rgba(255,149,0,.95)';
         ctx.fillRect(x, Math.max(0, y - 16), tw, 16);
@@ -153,24 +176,95 @@
     });
   }
 
+  function schedule(delay) {
+    clearTimeout(timer);
+    timer = setTimeout(sendFrame, delay || (videoMode ? 200 : 320));
+  }
+
   function sendFrame() {
-    if (busy || !active) return;
+    if (!active) return;
+    if (busy) { schedule(120); return; }
+    if (video.readyState < 2 || video.videoWidth === 0) { schedule(150); return; }
+    if (videoMode && video.paused) { schedule(200); return; }
     const vw = video.videoWidth, vh = video.videoHeight;
-    if (!vw) return;
-    const scale = Math.min(1, 960 / vw);
+    // 视频用 640 宽（模型 imgsz 也是 640），图片/摄像头用 960 宽
+    const maxSide = videoMode ? 640 : 960;
+    const scale = Math.min(1, maxSide / vw);
     const off = document.createElement('canvas');
     off.width = Math.round(vw * scale);
     off.height = Math.round(vh * scale);
-    off.getContext('2d').drawImage(video, 0, 0, off.width, off.height);
-    return post(off.toDataURL('image/jpeg', 0.7), vw, vh);
+    off.getContext('2d', { willReadFrequently: true }).drawImage(video, 0, 0, off.width, off.height);
+    post(off.toDataURL('image/jpeg', videoMode ? 0.60 : 0.7));
   }
 
-  function post(dataUrl, w, h) {
+  function newTrackSession() {
+    if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+    return 's' + Date.now() + '-' + Math.random().toString(36).slice(2);
+  }
+
+  function resetVideoStats() {
+    videoFrames = 0; videoSum = 0; videoMax = 0; videoLast = 0; videoUnique = 0;
+    trackSession = newTrackSession();
+    uniqueBlock.hidden = false;
+    sumUnique.textContent = '0';
+    finalSummary.hidden = true;
+    finalSummary.innerHTML = '';
+    liveSummary.hidden = true;
+    sumTotal.textContent = '—';
+    sumMaturity.innerHTML = '';
+    sumSize.innerHTML = '';
+    sumMeta.textContent = '';
+  }
+
+  function chipHtml(counts) {
+    return Object.keys(counts).map(function (k) {
+      return '<span class="ls-chip">' + k + ' <b>' + counts[k] + '</b></span>';
+    }).join('');
+  }
+
+  function renderSummary(prefix) {
+    const maturity = { 成熟: 0, 转色: 0, 青: 0, 未知: 0 };
+    const size = { 大: 0, 中: 0, 小: 0 };
+    let confSum = 0, confN = 0;
+    boxes.forEach(function (b) {
+      if (maturity[b.maturity] !== undefined) maturity[b.maturity] += 1;
+      if (size[b.grade] !== undefined) size[b.grade] += 1;
+      if (b.conf != null) { confSum += b.conf; confN += 1; }
+    });
+    sumLabel.textContent = (videoMode || stream) ? '本帧总数' : '总数';
+    sumTotal.textContent = boxes.length;
+    uniqueBlock.hidden = !videoMode;
+    sumUnique.textContent = videoUnique;
+    sumMaturity.innerHTML = chipHtml(maturity);
+    sumSize.innerHTML = chipHtml(size);
+    const avgConf = confN ? (confSum / confN).toFixed(2) : '—';
+    sumMeta.textContent = prefix + ' · 平均置信度 ' + avgConf;
+    liveSummary.hidden = false;
+  }
+
+  function videoMeta() {
+    const avg = videoFrames ? (videoSum / videoFrames).toFixed(1) : '0';
+    return '视频：已检测 ' + videoFrames + ' 帧 · 跟踪唯一数 ' + videoUnique +
+      '（近似）· 最高一帧 ' + videoMax + ' 个 · 平均 ' + avg +
+      ' 个/帧 · 最后一帧 ' + videoLast + ' 个';
+  }
+
+  function showVideoFinal() {
+    const avg = videoFrames ? (videoSum / videoFrames).toFixed(1) : '0';
+    finalSummary.innerHTML = '检测结束：共分析 <b>' + videoFrames + '</b> 帧；' +
+      '跟踪唯一数（近似）<b>' + videoUnique + '</b> 个（确认出现≥3帧）；' +
+      '最后一帧总数 <b>' + videoLast + '</b> 个；最高一帧 <b>' + videoMax + '</b> 个；' +
+      '平均 <b>' + avg + '</b> 个/帧。<br>' +
+      '说明：跟踪唯一数不是人工实测；遮挡、镜头移动、目标进出画面会造成重复或漏计。';
+    finalSummary.hidden = false;
+  }
+
+  function post(dataUrl) {
     busy = true;
     const t0 = performance.now();
     fetch('{{ url_for("live.detect") }}', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ image: dataUrl })
+      body: JSON.stringify({ image: dataUrl, session: videoMode ? trackSession : null })
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (!d.ok) throw new Error(d.error || '识别失败');
       boxes = d.boxes || [];
@@ -180,6 +274,16 @@
       updateEstimate();
       elMs.textContent = d.ms + ' ms';
       elMode.textContent = d.mode + (d.demo ? '（演示）' : '');
+      if (videoMode) {
+        videoFrames += 1;
+        videoSum += d.count;
+        videoMax = Math.max(videoMax, d.count);
+        videoLast = d.count;
+        videoUnique = d.tracking ? (d.unique || 0) : 0;
+        renderSummary(videoMeta());
+      } else {
+        renderSummary(stream ? '摄像头：连续帧' : '图片：单帧结果');
+      }
       const now = performance.now();
       if (last) elFps.textContent = (1000 / (now - last)).toFixed(1) + ' fps';
       last = now;
@@ -187,38 +291,140 @@
     }).catch(function (e) {
       msg.textContent = '识别失败：' + e.message;
     }).finally(function () {
-      setTimeout(function () { busy = false; }, 40);
+      busy = false;
+      if (active) schedule();
+      else if (videoMode && video.ended) showVideoFinal();
     });
   }
 
-  function loop() {
-    if (!active) return;
-    sendFrame();
-    timer = setTimeout(loop, 320);
-  }
-
-  async function startCamera() {
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, facingMode: 'environment' }, audio: false });
-      video.srcObject = stream;
-      await video.play();
-      video.hidden = false; still.hidden = true; empty.hidden = true;
-      active = true; startBtn.disabled = true; stopBtn.disabled = false;
-      msg.textContent = '摄像头已开启，移动镜头即可实时框选。';
-      fit(); loop();
-    } catch (e) {
-      msg.textContent = '无法打开摄像头（' + e.name + '），可改用「选择图片」测试。';
+  function clearMedia() {
+    active = false;
+    clearTimeout(timer);
+    busy = false;
+    boxes = [];
+    srcW = 1; srcH = 1; lastCount = 0; last = 0;
+    videoFrames = 0; videoSum = 0; videoMax = 0; videoLast = 0;
+    videoUnique = 0;
+    trackSession = null;
+    uniqueBlock.hidden = true;
+    sumUnique.textContent = '0';
+    liveSummary.hidden = true;
+    finalSummary.hidden = true;
+    finalSummary.innerHTML = '';
+    sumTotal.textContent = '—';
+    sumMaturity.innerHTML = '';
+    sumSize.innerHTML = '';
+    sumMeta.textContent = '';
+    if (stream) {
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      stream = null;
     }
+    video.pause();
+    video.srcObject = null;
+    video.removeAttribute('src');
+    try { video.load(); } catch (e) {}
+    video.controls = false;
+    video.hidden = true;
+    if (videoUrl) { URL.revokeObjectURL(videoUrl); videoUrl = null; }
+    videoMode = false;
+    still.hidden = true;
+    empty.hidden = false;
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+    startBtn.textContent = '开启摄像头';
+    elCount.textContent = elMs.textContent = elFps.textContent = elMode.textContent = '—';
+    updateEstimate();
+    draw();
   }
 
   function stopAll() {
-    active = false; clearTimeout(timer); busy = false;
-    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
-    video.hidden = true; video.srcObject = null;
-    boxes = []; lastCount = 0; updateEstimate(); draw();
-    startBtn.disabled = false; stopBtn.disabled = true;
-    elCount.textContent = elMs.textContent = elFps.textContent = '—';
+    clearMedia();
     msg.textContent = '已停止。';
+  }
+
+  function startCamera() {
+    stopAll();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      msg.textContent = '当前浏览器不支持摄像头，可改用「选择图片」或「选择视频」。';
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, facingMode: 'environment' }, audio: false })
+      .then(function (s) {
+        stream = s;
+        videoMode = false;
+        video.srcObject = stream;
+        video.controls = false;
+        video.muted = true;
+        return video.play();
+      }).then(function () {
+        video.hidden = false; still.hidden = true; empty.hidden = true;
+        active = true;
+        startBtn.disabled = true; stopBtn.disabled = false;
+        msg.textContent = '摄像头已开启，移动镜头即可实时框选。';
+        fit();
+        sendFrame();
+      }).catch(function (e) {
+        msg.textContent = '无法打开摄像头（' + e.name + '），可改用「选择图片」或「选择视频」。';
+      });
+  }
+
+  function selectVideo(file) {
+    stopAll();
+    videoMode = true;
+    resetVideoStats();
+    videoUrl = URL.createObjectURL(file);
+    video.srcObject = null;
+    video.src = videoUrl;
+    video.loop = false;
+    video.controls = true;
+    video.muted = true;
+    video.hidden = false;
+    still.hidden = true;
+    empty.hidden = true;
+    startBtn.disabled = true;
+    stopBtn.disabled = false;
+    startBtn.textContent = '播放并识别';
+    msg.textContent = '视频已载入，边播放边逐帧识别（约 5 帧/秒）…';
+    video.onloadedmetadata = function () { fit(); };
+    const p = video.play();
+    active = true;
+    if (p && p.catch) {
+      p.catch(function () {
+        active = false;
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        msg.textContent = '视频无法播放：请换 MP4（H.264）或检查浏览器编码支持。';
+      });
+    }
+    schedule(120);
+  }
+
+  function startOrResume() {
+    if (videoMode) {
+      if (video.ended) {
+        video.currentTime = 0;
+        resetVideoStats();
+      }
+      active = true;
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      startBtn.textContent = '播放并识别';
+      video.play();
+      sendFrame();
+      return;
+    }
+    startCamera();
+  }
+
+  function pauseVideo() {
+    active = false;
+    clearTimeout(timer);
+    busy = false;
+    video.pause();
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+    startBtn.textContent = '继续识别';
+    msg.textContent = '已暂停，点「继续识别」从当前位置继续。';
   }
 
   fileInput.addEventListener('change', function (e) {
@@ -238,13 +444,49 @@
       flash.classList.add('on');
       setTimeout(function () { flash.classList.remove('on'); }, 900);
       post(off.toDataURL('image/jpeg', 0.85));
-      msg.textContent = '图片识别完成，可再选一张对比。';
+      msg.textContent = '图片识别完成，可再选一张对比，或选择视频。';
+      URL.revokeObjectURL(url);
     };
     still.src = url;
+    e.target.value = '';
   });
 
-  startBtn.addEventListener('click', startCamera);
-  stopBtn.addEventListener('click', stopAll);
-  window.addEventListener('beforeunload', stopAll);
+  videoInput.addEventListener('change', function (e) {
+    const f = e.target.files[0];
+    if (!f) return;
+    selectVideo(f);
+    e.target.value = '';
+  });
+
+  startBtn.addEventListener('click', startOrResume);
+  stopBtn.addEventListener('click', function () {
+    if (videoMode) pauseVideo(); else stopAll();
+  });
+
+  video.addEventListener('ended', function () {
+    if (!videoMode) return;
+    active = false;
+    clearTimeout(timer);
+    busy = false;
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+    startBtn.textContent = '重新播放';
+    msg.textContent = '视频播放结束，可点「重新播放」或重新选择视频。';
+    showVideoFinal();
+  });
+  video.addEventListener('seeked', function () {
+    if (!videoMode) return;
+    resetVideoStats();
+    boxes = [];
+    draw();
+    msg.textContent = '已跳转到新位置，跟踪计数从当前位置重新开始。';
+  });
+
+  window.addEventListener('beforeunload', function () {
+    if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+  });
+
+  fit();
 })();
 </script>{% endblock %}

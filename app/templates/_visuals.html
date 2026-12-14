@@ -1,0 +1,20 @@
+{% macro feature(image, kicker, title, text, reverse=false) -%}
+<section class="feature-split {{ 'feature-reverse' if reverse }}">
+  <div class="feature-photo" style="background-image:url('{{ url_for('static', filename=image) }}')"></div>
+  <div class="feature-copy">
+    <span class="feature-kicker">{{ kicker }}</span>
+    <h2>{{ title }}</h2>
+    <p>{{ text }}</p>
+  </div>
+</section>
+{%- endmacro %}
+{% macro photo_band(items) -%}
+<div class="photo-band">
+  {% for image, title, sub in items %}
+  <figure>
+    <img src="{{ url_for('static', filename=image) }}" alt="{{ title }}" loading="lazy">
+    <figcaption><b>{{ title }}</b><span>{{ sub }}</span></figcaption>
+  </figure>
+  {% endfor %}
+</div>
+{%- endmacro %}

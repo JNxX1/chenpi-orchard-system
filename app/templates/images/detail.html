@@ -4,8 +4,7 @@
 <div><a class="btn o" href="{{ url_for('plans.detail', pid=image.plan_id) }}">返回批次</a>
 <form class="inline" method="post" action="{{ url_for('images.toggle', iid=image.id, field='archived') }}"><button class="btn o">{{ '取消归档' if image.archived else '归档' }}</button></form>
 <form class="inline" method="post" action="{{ url_for('images.toggle', iid=image.id, field='is_abnormal') }}"><button class="btn o">{{ '取消异常' if image.is_abnormal else '标记异常' }}</button></form>
-{% if not image.archived %}{{ confirm_delete(url_for('images.delete', iid=image.id), '删除影像') }}{% endif %}</div></div>
-{% include '_model_notice.html' %}
+{% if not image.archived and current_user and current_user.is_admin %}{{ confirm_delete(url_for('images.delete', iid=image.id), '删除影像') }}{% endif %}</div></div>
 {% if run and run.status=='成功' %}
 <div class="card" id="replayCard">
   <h2>识别回放 <span class="badge b-demo">逐框绘制</span></h2>
