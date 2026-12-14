@@ -1,7 +1,9 @@
 __pycache__/
 *.pyc
 .env
+.env.bak_*
 .venv/
+.venv_broken_*/
 .idea/
 .vscode/
 instance/
@@ -9,6 +11,8 @@ tools/DBBrowser/
 storage/
 storage_smoke/
 .pytest_cache/
+logs/
+dist/
 *.log
 models/*.pt
 runs/
@@ -17,5 +21,10 @@ datasets/**/labels/
 datasets/*.json
 datasets/**/raw/
 datasets/unipa/
+素材/*.mp4
 tmp/
 *.tmp
+runtime/
+weights/
+tools/
+docs/~$*

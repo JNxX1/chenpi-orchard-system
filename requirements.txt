@@ -11,6 +11,7 @@ opencv-python==4.8.1.78
 pillow==12.1.1
 openpyxl==3.1.5
 reportlab==5.0.1
+qrcode==8.2
 
 # AI 识别（YOLOv8）。GPU 版 torch 请先按 README 用 PyTorch 官方源安装，再安装 ultralytics
 ultralytics==8.4.177
